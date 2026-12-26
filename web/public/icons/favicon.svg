@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SunFinder">
+  <defs>
+    <linearGradient id="sf-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a55d6"/><stop offset="1" stop-color="#3fa9ff"/></linearGradient>
+    <linearGradient id="sf-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdc4a"/><stop offset="1" stop-color="#ffbe1a"/></linearGradient>
+    <linearGradient id="sf-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ec94f"/><stop offset="1" stop-color="#168a3a"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#sf-sky)"/>
+  <path class="sf-hill" d="M0 890C250 775 774 775 1024 890A230 134 0 0 1 794 1024H230A230 134 0 0 1 0 890Z" fill="url(#sf-hill)"/>
+  <g transform="translate(-61.4 -60) scale(1.12)">
+  <g class="sf-rays" stroke="#ffdc4a" stroke-width="46" stroke-linecap="round">
+    <path d="M512 215V163"/><path d="M679.100 275.800 712.500 236"/><path d="M768.100 429.900 819.300 420.900"/><path d="M737.200 605 782.200 631"/>
+    <path d="M344.900 275.800 311.500 236"/><path d="M255.900 429.900 204.700 420.900"/><path d="M286.800 605 241.800 631"/>
+  </g>
+  <g class="sf-pin"><path d="M350.700 575.400A190 190 0 1 1 673.300 575.400L512 826Z" fill="url(#sf-sun)" stroke="url(#sf-sun)" stroke-width="26" stroke-linejoin="round"/><circle cx="512" cy="475" r="84" fill="#fff"/></g>
+  </g>
+</svg>

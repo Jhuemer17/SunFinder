@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { goBack, goHome, navigate, useRoute } from '../app/router';
+import { useForecast, type CachedData } from '../app/useForecast';
+import { useHome } from '../app/useHome';
+import { useNow } from '../app/useNow';
+import { compare } from '../core/comparison';
+import { hourCells, kindAt, outlook, rate, temperatureAt } from '../core/rating';
+import { situationAt } from '../core/situation';
+import { skyHour, sunTimes } from '../core/sun';
+import { covers } from '../data/api';
+import { loadSettings, saveSettings, type Settings } from '../data/storage';
+import { WEATHER } from '../landscape/environment';
+import type { SheetKind } from '../stage/sheet';
+import { Stage } from '../stage/stage';
+import { DataProblem, problemTitle, type DataProblemKind } from './DataProblem';
+import { DetailPage } from './DetailPage';
+import { Hero, PlacePill, type HeroContent } from './Hero';
+import { Icon, Logo } from './icons';
+import { InfoPage, LegalPage } from './InfoPages';
+import { ListPage } from './ListPage';
+import { Page } from './Page';
+import { DEFAULT_COORDS, defaultScene, sceneFor } from './sceneFor';
+import { SearchPage } from './SearchPage';
+import { StartPage, WaitPage } from './StartPages';
+import { homeHeadline, stamp, targetHeadline } from './texts';
+
+type View = 'start' | 'laden' | 'liste' | 'ort' | 'suche' | 'info' | 'impressum' | 'datenschutz';
+
+const DEPTH: Record<View, number> = { start: 0, laden: 1, liste: 2, ort: 3, suche: 4, info: 4, impressum: 5, datenschutz: 5 };
+const TITLES: Partial<Record<View, string>> = { suche: 'Ort wählen', info: 'Info', impressum: 'Impressum', datenschutz: 'Datenschutz' };
+const KIND: Record<View, SheetKind> = {
+  start: 'fit', laden: 'fit', liste: 'main', ort: 'main', suche: 'big', info: 'big', impressum: 'big', datenschutz: 'big',
+};
+
+const toSearch = () => navigate('/suche');
+
+export function App({ cached }: { cached: CachedData }) {
+  const route = useRoute();
+  const now = useNow();
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const change = useCallback((next: Partial<Settings>) => setSettings(s => ({ ...s, ...next })), []);
+  useEffect(() => saveSettings(settings), [settings]);
+
+  const { places, weather, status, refreshing, clockOff, refresh } = useForecast(cached);
+  const scroll = useRef(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const onChoice = useCallback((home: string) => {
+    scroll.current = 0;
+    setSelected(null);
+    change({ home });
+  }, [change]);
+  const { home, locating, problem, request, cancel, choose } = useHome({ choice: settings.home, places, onChoice, onProblem: toSearch });
+
+  const locateNow = async () => {
+    // Erst zurück, dann orten: Ein sofortiges Nein führt sonst auf die Seite, die gerade verschwindet
+    if (route.name === 'suche') await goHome();
+    await request();
+  };
+  const chooseManually = () => {
+    cancel();
+    toSearch();
+  };
+
+  // ---------- Wetter und Vergleich ----------
+  const covered = weather !== null && covers(weather, now);
+  const usable = covered ? weather : null;
+  const outdated = weather !== null && !covered;
+  // Hängt absichtlich nicht am Wetter selbst: Passt auch die neue Antwort nicht, reicht ein Versuch je Minute
+  useEffect(() => {
+    if (outdated) void refresh();
+  }, [outdated, now, refresh]);
+
+  const homeCoords = home?.coords ?? DEFAULT_COORDS;
+  const situation = useMemo(() => situationAt(now, homeCoords), [now, homeCoords]);
+  const comparison = useMemo(() => (usable && places && home ? compare(usable, places, home, situation) : null), [usable, places, home, situation]);
+
+  const target = route.name === 'ort' ? (places?.places[places.indexOf.get(route.id) ?? -1] ?? null) : null;
+  const invalidTarget = route.name === 'ort' && places !== null && (!target || target.id === home?.place.id);
+  useEffect(() => {
+    if (invalidTarget) navigate('/', { replace: true });
+  }, [invalidTarget]);
+  const rated = useMemo(
+    () => (target && usable && places && home && comparison ? rate(usable, places.indexOf.get(target.id) ?? -1, target, home.coords, comparison.homeOutlook, situation) : null),
+    [target, usable, places, home, comparison, situation],
+  );
+
+  // ---------- Welche Ansicht? ----------
+  const failed = status === 'failed' || status === 'no-data';
+  let dataProblem: DataProblemKind | null = null;
+  if (weather && !covered && failed) dataProblem = 'expired';
+  else if (weather && !covered && clockOff) dataProblem = 'clock';
+  else if (!weather && failed) dataProblem = status === 'no-data' ? 'no-data' : 'offline';
+  else if (comparison && !comparison.usable) dataProblem = 'no-home-data';
+
+  let view: View;
+  if (route.name !== 'home' && route.name !== 'ort') view = route.name;
+  else if (locating && !(failed && !places)) view = 'laden';
+  else if (route.name === 'ort') view = dataProblem || (usable && target) ? 'ort' : 'laden';
+  else if (settings.home === null || (places && !home)) view = 'start';
+  else view = dataProblem || comparison ? 'liste' : 'laden';
+
+  const viewKey = view === 'ort' && route.name === 'ort' ? `ort/${route.id}` : view;
+  const previous = useRef<{ key: string; view: View } | null>(null);
+  const direction = useRef(0);
+  // Schon beim Rendern, weil die alte Seite ihre Richtung beim Entfernen braucht
+  if (previous.current?.key !== viewKey) {
+    direction.current = previous.current ? (DEPTH[view] >= DEPTH[previous.current.view] ? 1 : -1) : 0;
+    previous.current = { key: viewKey, view };
+  }
+
+  const notice = usable && failed
+    ? `${navigator.onLine ? 'Der Server ist gerade nicht erreichbar.' : 'Du bist offline.'} Du siehst die ${stamp(usable, now)}.`
+    : null;
+
+  // ---------- Bühne: Landschaft und Blatt ----------
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const column = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const grab = useRef<HTMLButtonElement>(null);
+  const pages = useRef<HTMLDivElement>(null);
+  const ghosts = useRef<HTMLDivElement>(null);
+  const stage = useRef<Stage | null>(null);
+
+  useLayoutEffect(() => {
+    const created = new Stage(must(canvas), { column: must(column), sheet: must(sheet), pages: must(pages), hero: must(hero), grab: must(grab) }, goBack);
+    stage.current = created;
+    return () => created.destroy();
+  }, []);
+
+  const detent = view === 'liste' && settings.view === 'karte' && !dataProblem ? 'large' : 'mid';
+  useLayoutEffect(() => stage.current?.show(KIND[view], detent), [viewKey, view, detent]);
+
+  const shownPlace = view === 'ort' ? target : view === 'start' || view === 'laden' ? null : (home?.place ?? null);
+  const at = view === 'ort' && rated ? rated.arrival : now;
+  // Vor der ersten Ortung kennen wir kein Wetter, dort zeigt die App ihre schönste Seite
+  const kind = shownPlace && usable && places ? kindAt(usable, places.indexOf.get(shownPlace.id) ?? -1, at) : 'sonne';
+  const paintedView = useRef<View | null>(null);
+  useLayoutEffect(() => {
+    const from = paintedView.current;
+    paintedView.current = view;
+    const scene = shownPlace ? sceneFor(shownPlace) : defaultScene();
+    const coords = shownPlace ?? homeCoords;
+    const hour = skyHour(now, sunTimes(now, coords.lat, coords.lon));
+    stage.current?.paint(scene, { hour, ...WEATHER[kind] }, from === null ? 0 : from === 'ort' && view !== 'ort' ? -1 : 1);
+  }, [view, shownPlace, homeCoords, kind, now]);
+
+  const { dark } = situation;
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#081036' : '#0d5bd0');
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
+
+  const title = view === 'ort' ? target?.name : TITLES[view];
+  useEffect(() => {
+    document.title = title ? `${title} – SunFinder` : 'SunFinder';
+  }, [title]);
+
+  // ---------- Inhalt ----------
+  const main = view === 'liste' || view === 'ort';
+  let heroContent: HeroContent | null = null;
+  if (main && shownPlace && usable && places) {
+    const index = places.indexOf.get(shownPlace.id) ?? -1;
+    const own = view === 'liste';
+    const { from, to, sun } = situation;
+    const headline = own && comparison
+      ? homeHeadline(comparison.homeOutlook, situation, kind)
+      : targetHeadline(rated?.outlook ?? outlook(usable, index, from, to, sun), situation, { reachable: !home || rated !== null, compared: home !== null });
+    heroContent = { name: shownPlace.name, temperature: temperatureAt(usable, index, at), headline, cells: hourCells(usable, index, situation), situation, own, gps: home?.gps ?? false };
+  }
+  const pill = heroContent ?? (main && shownPlace ? { name: shownPlace.name, own: view === 'liste', gps: home?.gps ?? false } : null);
+  const fit = KIND[view] === 'fit';
+  const canGoBack = view === 'ort' || KIND[view] === 'big';
+
+  const page = () => {
+    if (view === 'start') return <StartPage evening={situation.mode === 'abend'} onLocate={() => void locateNow()} />;
+    if (view === 'laden') return <WaitPage reason={locating ? 'standort' : 'wetter'} onChoose={chooseManually} />;
+    if (view === 'suche') return <SearchPage places={places} problem={problem} failed={failed} onLocate={() => void locateNow()} onRetry={() => void refresh()} onChoose={id => { choose(id); void goHome(); }} />;
+    if (view === 'info') return <InfoPage weather={weather} now={now} />;
+    if (view === 'impressum' || view === 'datenschutz') return <LegalPage page={view} />;
+    if (dataProblem) {
+      return (
+        <>
+          <div className="head"><h2 tabIndex={-1}>{problemTitle(dataProblem)}</h2></div>
+          <div className="body"><DataProblem kind={dataProblem} busy={refreshing} onRetry={() => void refresh()} /></div>
+        </>
+      );
+    }
+    if (!usable || !places) return null;
+    if (view === 'ort' && target) {
+      return <DetailPage place={target} rated={rated} home={home} comparison={comparison} weather={usable} places={places} situation={situation} notice={notice} onLocate={() => void locateNow()} />;
+    }
+    if (!comparison || !home) return null;
+    return (
+      <ListPage
+        comparison={comparison} weather={usable} places={places} home={home} notice={notice} scroll={scroll}
+        radius={settings.radius} view={settings.view} selected={selected}
+        onRadius={radius => change({ radius })} onView={next => change({ view: next })} onSelect={setSelected}
+      />
+    );
+  };
+
+  return (
+    <div className={`app${dark ? ' dark' : ''}${situation.mode === 'abend' ? ' eve' : ''}`}>
+      <canvas id="sky" ref={canvas} aria-hidden="true" />
+      <div className="veil" />
+      <div className="column" ref={column}>
+        <Hero content={heroContent} element={hero} />
+        <div className={fit ? 'brand' : 'brand off'}><Logo /><span>SunFinder</span></div>
+        <nav className="top" aria-label="SunFinder">
+          <button type="button" className={canGoBack ? 'orb back' : 'orb back off'} aria-label="Zurück" onClick={goBack}><Icon name="back" /></button>
+          <PlacePill content={pill} onOpen={toSearch} />
+          <span className="gap" />
+          <button type="button" className={view === 'liste' ? 'orb' : 'orb off'} aria-label="Info" onClick={() => navigate('/info')}><Icon name="info" /></button>
+        </nav>
+        <main className="sheet" ref={sheet}>
+          <button type="button" className="grab" ref={grab} aria-label="Ansicht vergrößern oder verkleinern" onClick={() => stage.current?.sheet.toggle()} />
+          <div className="pages ghosts" ref={ghosts} aria-hidden="true" inert />
+          <div className="pages" ref={pages}>
+            <Page key={viewKey} fit={fit} direction={direction} ghosts={ghosts} onResize={() => stage.current?.sheet.settle()}>{page()}</Page>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function must<T>(ref: RefObject<T | null>): T {
+  if (!ref.current) throw new Error('Element fehlt');
+  return ref.current;
+}
