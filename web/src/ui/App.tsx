@@ -163,10 +163,6 @@ export function App({ cached }: { cached: CachedData }) {
   }, [view, day, shownPlace, homeCoords, kind, skyAt]);
 
   const { dark } = situation;
-  useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#081036' : '#0d5bd0');
-    document.documentElement.classList.toggle('dark', dark);
-  }, [dark]);
 
   const title = view === 'ort' ? target?.name : TITLES[view];
   useEffect(() => {

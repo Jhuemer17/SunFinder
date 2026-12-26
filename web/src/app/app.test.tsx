@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
@@ -11,6 +12,15 @@ it('kennt nur die eigenen Adressen', () => {
   expect(parseRoute('/ort/10101')).toEqual({ name: 'ort', id: '10101' });
   expect(parseRoute('/suche/')).toEqual({ name: 'suche' });
   for (const path of ['/ort', '/ort/a/b', '/ort/%3Cx', '/quatsch', '/info/x']) expect(parseRoute(path)).toBeNull();
+});
+
+it('hält die Systemleisten bei Tag und Nacht dunkel', () => {
+  const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as Record<string, string>;
+  const page = readFileSync('index.html', 'utf8');
+  const styles = readFileSync('src/styles.css', 'utf8');
+  expect(manifest.background_color).toBe(manifest.theme_color);
+  expect(page).toContain(`name="theme-color" content="${manifest.theme_color}"`);
+  expect(styles).toContain(`html{height:100%;background:${manifest.theme_color};`);
 });
 
 it('gibt Google Maps nur das Ziel mit', () => {

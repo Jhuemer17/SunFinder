@@ -166,7 +166,7 @@ describe('Zustände', () => {
     serve([{ precipitation: 3 }]);
     await start();
     await heading('1 Ort für einen schöneren Abend');
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.querySelector('.app')?.classList.contains('dark')).toBe(true);
     screen.getByText('trocken');
   });
 
@@ -245,7 +245,7 @@ describe('Morgen', () => {
     await user.click(pick('Morgen'));
     await heading('1 Ort mit mehr Sonne');
     await waitFor(() => expect(h1()).toMatch(/^Morgen 4½\sh Sonne bei dir$/));
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.querySelector('.app')?.classList.contains('dark')).toBe(false);
     expect(document.querySelector('.temp')?.textContent).toBe('7°');
     expect(document.querySelector('.mini')?.textContent).toBe('7:4416:06');
     expect(screen.queryByText(/noch unterwegs/)).toBeNull();

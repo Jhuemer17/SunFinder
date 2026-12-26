@@ -40,6 +40,8 @@ darüber.
 - **Umschalter:** Liste und Karte als zwei Symbole neben der Überschrift, der Umkreis
   darunter in voller Breite. Die Auswahl ist weiß, im dunklen Design
   gedimmt (`#d5deef`), immer mit dunkler Schrift.
+- **Systemleisten:** in der installierten App oben und unten immer sehr dunkel (`#0b1020`),
+  bei Tag wie bei Nacht. Auch der Startbildschirm beim Öffnen hat diese Farbe.
 - **Hell und dunkel** folgen der Sonne, nicht der Systemeinstellung. Ab
   Sonnenuntergang ist es immer dunkel.
 - **Schrift:** die gerundete Systemschrift (auf Apple-Geräten SF Pro Rounded), sonst
