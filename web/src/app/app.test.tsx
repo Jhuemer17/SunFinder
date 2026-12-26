@@ -21,6 +21,9 @@ it('hält die Systemleisten bei Tag und Nacht dunkel', () => {
   expect(manifest.background_color).toBe(manifest.theme_color);
   expect(page).toContain(`name="theme-color" content="${manifest.theme_color}"`);
   expect(styles).toContain(`html{height:100%;background:${manifest.theme_color};`);
+  // Android kann die Leiste unten auch nach dem Hintergrund der App färben
+  expect(styles).toContain(`color:var(--ink);background:${manifest.theme_color};`);
+  expect(styles).not.toContain('#7fb4ea');
 });
 
 it('gibt Google Maps nur das Ziel mit', () => {

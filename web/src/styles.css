@@ -19,11 +19,12 @@ h1:focus,h2:focus{outline:none}
 .app{--ink:#08182f;--soft:#4a5a72;--glass:rgba(244,248,254,.94);--fill:#fff;--press:#dfe8f4;
   --track:rgba(12,46,104,.1);--line:rgba(12,46,104,.12);--edge:#fff;--link:#0a55c4;
   --a:#ffdc5e;--b:#ffc933;--ca:var(--a);--cb:var(--b);--on:#2b2100;--pick:#fff;--land:#f6f8fb;
-  position:fixed;inset:0;overflow:hidden;isolation:isolate;color:var(--ink);background:#7fb4ea;
+  position:fixed;inset:0;overflow:hidden;isolation:isolate;color:var(--ink);background:#0b1020;
   user-select:none;-webkit-user-select:none}
 .app.dark{--a:#e6c25a;--b:#d2a63a;--on:#1f1800;--pick:#d5deef;--ink:#f3f6fd;--soft:#b3c2e0;--glass:rgba(11,19,50,.92);--fill:rgba(120,152,240,.15);--press:rgba(120,152,240,.28);
-  --track:rgba(120,152,240,.2);--line:rgba(255,255,255,.14);--edge:rgba(255,255,255,.2);--link:#9cc3ff;--land:#1a2547;background:#0b1332}
+  --track:rgba(120,152,240,.2);--line:rgba(255,255,255,.14);--edge:rgba(255,255,255,.2);--link:#9cc3ff;--land:#1a2547}
 .app.eve{--ca:#d9e1f0;--cb:#b9c5dc} /* klarer Himmel am Abend: Mondweiß */
+.android .app::after{content:"";position:absolute;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom);background:#0b1020;z-index:9;pointer-events:none} /* Bereich der Gestensteuerung */
 .app.dark :focus-visible{outline-color:#8fbcff}
 #sky{position:absolute;inset:0;width:100%;height:100%;display:block}
 .veil{position:absolute;inset:0 0 auto;height:46%;pointer-events:none;background:radial-gradient(120% 100% at 0 0,rgba(10,30,66,.3),transparent 70%)}
@@ -189,8 +190,7 @@ h1:focus,h2:focus{outline:none}
 .wait{display:flex;align-items:center;gap:18px;padding:22px 14px}
 @keyframes breathe{from{transform:scale(.72)}to{transform:scale(1);box-shadow:0 0 0 12px rgba(255,190,50,.24)}}
 
-.crash{color:#142338;background:#7fb4ea;box-shadow:0 0 0 100vmax #7fb4ea;position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;max-width:420px;margin:0 auto;padding:24px;--a:#ffdc5e;--b:#ffc933;--on:#2b2100;--fill:#fff}
-.dark .crash{color:#f3f6fd;--fill:#242d52}
+.crash{color:#f3f6fd;position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;max-width:420px;margin:0 auto;padding:24px;--a:#ffdc5e;--b:#ffc933;--on:#2b2100;--fill:#242d52}
 .crash h1{font-size:28px;line-height:1.15}.crash p{margin:10px 0 22px}
 
 /* Niedrige Handys: Platz für Logo und Blatt */

@@ -7,6 +7,8 @@ import { App } from './ui/App';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 
 captureInstallPrompt();
+// Nur dort liegt die Gestensteuerung als eigener Balken unter der App (siehe styles.css)
+if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');
 if (!parseRoute(location.pathname)) navigate('/', { replace: true });
 
 const cached = await readCachedData();

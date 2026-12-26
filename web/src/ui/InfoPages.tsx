@@ -22,7 +22,7 @@ export function InfoPage({ weather, now }: { weather: Weather | null; now: numbe
       <div className="body">
         <section className="card">
           <h3>So rechnet SunFinder</h3>
-          <p className="small">Tagsüber zählt die Sonne von deiner Ankunft bis zum Untergang. Abends zählt bis Mitternacht, ob es trocken, klar und mild ist. Die Ankunft ist grob aus der Luftlinie geschätzt.</p>
+          <p className="small">Tagsüber zählt die Sonne von deiner Ankunft bis zum Untergang. Abends zählt bis Mitternacht, ob es trocken, klar und mild ist. Für morgen zählt der ganze Tag. Die Ankunft ist grob aus der Luftlinie geschätzt.</p>
         </section>
         <section className="card">
           <h3>Daten</h3>
@@ -40,6 +40,7 @@ export function InfoPage({ weather, now }: { weather: Weather | null; now: numbe
           <li><button type="button" onClick={() => navigate('/impressum')}>Impressum</button></li>
           <li><button type="button" onClick={() => navigate('/datenschutz')}>Datenschutz</button></li>
         </ul>
+        <p className="foot">Version vom {__BUILD__}</p>
       </div>
     </>
   );

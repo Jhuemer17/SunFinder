@@ -4,6 +4,9 @@ import { mockApi } from './dev/mockApiPlugin.ts';
 import { serviceWorker } from './dev/serviceWorkerPlugin.ts';
 
 export default defineConfig(({ mode }) => ({
+  define: {
+    __BUILD__: JSON.stringify(new Date().toLocaleString('de-AT', { timeZone: 'Europe/Vienna', dateStyle: 'medium', timeStyle: 'short' })),
+  },
   plugins: [react(), serviceWorker(), ...(mode === 'mock' ? [mockApi()] : [])],
   build: {
     outDir: '../src/SunFinder.Api/wwwroot',
