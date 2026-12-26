@@ -36,12 +36,18 @@ Orte werden im selben Modus verglichen.
 
 | | Tag | Abend |
 |---|---|---|
-| Aktiv | Mitternacht bis Sonnenuntergang | Sonnenuntergang bis Mitternacht |
+| Aktiv | Mitternacht bis 1 h vor Sonnenuntergang | 1 h vor Sonnenuntergang bis Mitternacht |
 | Zeitfenster | ab Ankunft, frühestens Sonnenaufgang, bis Sonnenuntergang | ab Ankunft bis Mitternacht |
 | Zählt am meisten | Sonnenstunden | trocken |
 | Zählt mittel | Regen und Böen (Abzug) | klarer Himmel |
 | Zählt leicht | Temperatur | mild, Böen (Abzug) |
 
+- **Wechsel:** eine Stunde vor Sonnenuntergang, weil sich ab dann keine Stunde mehr
+  Sonne gewinnen lässt.
+- **Ausdünnen:** Nachbarorte haben fast dasselbe Wetter. Von nahe beieinander
+  liegenden Treffern bleibt der beste, höchstens 15 insgesamt.
+- **Spät am Abend:** Bleibt weniger als eine Stunde bis Mitternacht, sagt die App, dass
+  es sich heute nicht mehr lohnt.
 - **Ankunft:** jetzt + Luftlinie × 1,3 bei 60 km/h. Der eigene Standort zählt ab
   jetzt.
 - **Kein Zeitfenster mehr:** Orte, die man erst nach dessen Ende erreicht,
@@ -96,10 +102,11 @@ GeoSphere --alle 3 h--> ASP.NET Core --eine JSON-Datei--> React-PWA
 - **Fehlerfall:** Schlägt ein Abruf fehl, bleibt der letzte Stand aktiv.
 - **Frontend:** React-PWA, vom selben Prozess ausgeliefert. Entfernung und
   Ranking laufen im Browser, der **Standort wird nicht übertragen**.
-- **Karte:** Das Kartenmaterial kommt vom eigenen Server. Fremde Kartendienste
-  würden IP-Adresse und Kartenausschnitt und damit ungefähr den Standort erfahren.
+- **Karte:** eigene schlanke Karte aus Natural-Earth-Daten (gemeinfrei) mit Grenzen,
+  Flüssen und Seen, vom eigenen Server. Fremde Kartendienste würden IP-Adresse und
+  Kartenausschnitt und damit ungefähr den Standort erfahren.
 - **Offline:** letzte Daten aus dem Cache, mit Datenstand.
-- **Betrieb:** Ubuntu-Server hinter HTTPS (für Standortabfrage und PWA nötig).
+- **Betrieb:** Docker Compose am Ubuntu-Server hinter HTTPS (für Standortabfrage und PWA nötig).
   RAM-Ziel: unter 100 MB. Unter Windows gemessen: 84 MB, auf Ubuntu noch offen.
 
 ## Rechtliches
@@ -117,9 +124,7 @@ Folgendes, das muss die Umsetzung einhalten:
 ## Offene Punkte
 
 1. Gewichte und Schwellen für Tag und Abend abstimmen.
-2. Kartenmaterial wählen: OpenStreetMap-Daten zum Selbsthosten, Größe, Lizenz und
-   Namensnennung prüfen.
-3. Reverse Proxy für `sunfinder.jellex.at` einrichten (selber Hetzner-Server wie die
+2. Reverse Proxy für `sunfinder.jellex.at` einrichten (selber Hetzner-Server wie die
    Kochkartei) und prüfen, dass er keine IP-Adressen protokolliert.
 
 ## Nach V1: Webcams

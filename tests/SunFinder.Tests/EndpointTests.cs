@@ -2,11 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
-using SunFinder.Api;
 using SunFinder.Api.Places;
 using SunFinder.Api.Weather;
 
@@ -16,37 +12,20 @@ namespace SunFinder.Tests;
 public sealed class EndpointTests : IAsyncLifetime
 {
     private readonly TestClock _clock = new("2026-06-10T08:20Z");
-    private readonly string _data = Path.Combine(Path.GetTempPath(), "sunfinder-tests", Guid.NewGuid().ToString("N"));
-    private readonly HttpClient _http = new();
-    private WebApplication _app = null!;
+    private TestHost _host = null!;
 
-    public async Task InitializeAsync()
-    {
-        _app = AppFactory.Create(
-            ["--urls", "http://127.0.0.1:0", $"--Weather:DataDirectory={_data}", "--Logging:LogLevel:Default=None"],
-            services =>
-            {
-                services.RemoveAll<IHostedService>(); // updates are triggered by the tests
-                services.Replace(ServiceDescriptor.Singleton<HttpMessageHandler>(new FakeGeoSphere()));
-                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_clock));
-            });
-        await _app.StartAsync();
-        _http.BaseAddress = new Uri(_app.Urls.Single());
-    }
+    private HttpClient Http => _host.Http;
 
-    public async Task DisposeAsync()
-    {
-        _http.Dispose();
-        await _app.DisposeAsync();
-        if (Directory.Exists(_data)) Directory.Delete(_data, recursive: true);
-    }
+    public async Task InitializeAsync() => _host = await TestHost.StartAsync(_clock);
 
-    private Task UpdateAsync() => _app.Services.GetRequiredService<WeatherUpdater>().UpdateAsync(CancellationToken.None);
+    public async Task DisposeAsync() => await _host.DisposeAsync();
+
+    private Task UpdateAsync() => _host.Services.GetRequiredService<WeatherUpdater>().UpdateAsync(CancellationToken.None);
 
     [Fact]
     public async Task Weather_is_503_with_problem_details_until_there_is_data()
     {
-        var response = await _http.GetAsync("/api/weather");
+        var response = await Http.GetAsync("/api/weather");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
@@ -57,8 +36,8 @@ public sealed class EndpointTests : IAsyncLifetime
     public async Task Weather_matches_the_place_list_and_supports_etags()
     {
         await UpdateAsync();
-        var places = await JsonAsync(await _http.GetAsync("/api/places"));
-        var response = await _http.GetAsync("/api/weather");
+        var places = await JsonAsync(await Http.GetAsync("/api/places"));
+        var response = await Http.GetAsync("/api/weather");
         var weather = await JsonAsync(response);
 
         Assert.Equal(places.GetProperty("version").GetString(), weather.GetProperty("placesVersion").GetString());
@@ -104,7 +83,7 @@ public sealed class EndpointTests : IAsyncLifetime
     [Fact]
     public void The_place_list_is_complete()
     {
-        var places = _app.Services.GetRequiredService<PlaceList>().Places;
+        var places = _host.Services.GetRequiredService<PlaceList>().Places;
 
         Assert.Equal(2114, places.Select(p => p.Id).Distinct().Count());
         Assert.Equal(2114, places.Select(p => (p.Name, p.State)).Distinct().Count());
@@ -114,15 +93,35 @@ public sealed class EndpointTests : IAsyncLifetime
         Assert.Contains(places, p => p.Name == "Wörgl");
     }
 
+    [Fact]
+    public async Task Every_place_has_a_population_and_the_matching_landscape()
+    {
+        var places = _host.Services.GetRequiredService<PlaceList>().Places;
+
+        Assert.All(places, p => Assert.True(p.Population > 0, p.Name));
+        Assert.All(places, p => Assert.Equal(
+            p.Name.StartsWith("Wien, ", StringComparison.Ordinal) || p.Population >= 20_000 ? "stadt" : p.Population >= 2_000 ? "haeuser" : "natur",
+            p.Landscape));
+        Assert.Equal("stadt", places.Single(p => p.Name == "Graz").Landscape);
+        Assert.Equal("stadt", places.Single(p => p.Name == "Wien, Innere Stadt").Landscape);
+        Assert.Equal("haeuser", places.Single(p => p.Name == "Wörgl").Landscape);
+        Assert.Equal("natur", places.Single(p => p.Name == "Hallstatt").Landscape);
+
+        var graz = (await JsonAsync(await Http.GetAsync("/api/places"))).GetProperty("places").EnumerateArray()
+            .Single(p => p.GetProperty("name").GetString() == "Graz");
+        Assert.Equal("stadt", graz.GetProperty("landscape").GetString());
+        Assert.InRange(graz.GetProperty("population").GetInt32(), 250_000, 400_000);
+    }
+
     private async Task<string?> HealthAsync() =>
-        (await JsonAsync(await _http.GetAsync("/health"))).GetProperty("status").GetString();
+        (await JsonAsync(await Http.GetAsync("/health"))).GetProperty("status").GetString();
 
     private async Task<HttpResponseMessage> GetAsync(string path, string? accept = null, EntityTagHeaderValue? etag = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (accept is not null) request.Headers.TryAddWithoutValidation("Accept-Encoding", accept);
         if (etag is not null) request.Headers.IfNoneMatch.Add(etag);
-        return await _http.SendAsync(request);
+        return await Http.SendAsync(request);
     }
 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>

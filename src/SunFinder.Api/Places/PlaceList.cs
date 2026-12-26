@@ -4,7 +4,9 @@ using SunFinder.Api.Http;
 
 namespace SunFinder.Api.Places;
 
-public sealed record Place(string Id, string Name, string State, double Lat, double Lon, int Elevation);
+/// <param name="Landscape">Background scene by population: "natur", "haeuser" or "stadt".</param>
+public sealed record Place(
+    string Id, string Name, string State, double Lat, double Lon, int Elevation, int Population, string Landscape);
 
 /// <summary>The static place list. Weather values are stored and sent in exactly this order.</summary>
 public sealed class PlaceList
@@ -17,7 +19,7 @@ public sealed class PlaceList
         // Hash of the parsed content, so line endings in a Git checkout do not change the version.
         var json = JsonSerializer.SerializeToUtf8Bytes(places, WebJson.Options);
         Version = Convert.ToHexStringLower(SHA256.HashData(json))[..16];
-        Response = new CompressedJson(JsonSerializer.SerializeToUtf8Bytes(
+        Response = CompressedContent.Json(JsonSerializer.SerializeToUtf8Bytes(
             new { version = Version, places }, WebJson.Options));
     }
 
@@ -25,7 +27,7 @@ public sealed class PlaceList
 
     public string Version { get; }
 
-    public CompressedJson Response { get; }
+    public CompressedContent Response { get; }
 
     public static PlaceList Load(string path)
     {

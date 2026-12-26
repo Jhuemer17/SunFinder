@@ -43,7 +43,13 @@ sicheren, funktionierenden Betrieb).
 ## Wetterdaten
 
 Die Wetterdaten holt unser Server bei GeoSphere Austria. Dein Gerät verbindet sich
-nur mit unserem Server, GeoSphere erfährt nichts über dich.
+dafür nur mit unserem Server, GeoSphere erfährt nichts über dich.
+
+## Route öffnen
+
+Tippst du auf „Route öffnen“, öffnet sich die Karten-App deines Geräts, zum Beispiel
+von Apple oder Google. Wir übergeben ihr nur den Zielort, nicht deinen Standort. Ab dann
+gelten die Datenschutzbestimmungen des jeweiligen Anbieters.
 
 ## Hosting
 
@@ -55,8 +61,8 @@ verarbeitet die Daten als Auftragsverarbeiter nach unseren Weisungen. Eine
 ## Cookies und Speicher im Browser
 
 Die App setzt keine Cookies. Im Speicher deines Browsers liegen die App selbst, die
-zuletzt geladenen Wetterdaten, dein eingestellter Umkreis und, falls du einen
-ausgewählt hast, dein Ort. So startet die App schneller und funktioniert auch
+zuletzt geladenen Wetterdaten, deine Einstellungen wie der Umkreis und, falls du einen
+ausgewählt hast, dein Ort. Dein GPS-Standort wird nicht gespeichert. So startet die App schneller und funktioniert auch
 offline. Diese Daten bleiben auf deinem Gerät, bis du die Websitedaten im Browser
 löschst. Dafür ist keine Einwilligung nötig (§ 165 Abs. 3 TKG 2021).
 

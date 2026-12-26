@@ -37,5 +37,9 @@ internal static class Endpoints
                 modelRunAgeMinutes = snapshot is null ? (int?)null : (int)(now - snapshot.ModelRun).TotalMinutes,
             });
         });
+
+        app.Map("/api/{**path}", () => Results.NotFound());
+        app.MapMethods("/{**path}", [HttpMethods.Get, HttpMethods.Head], (HttpContext context, WebApp web, string? path) =>
+            web.Get(context, path));
     }
 }

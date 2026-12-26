@@ -20,6 +20,7 @@ Orten in der Nähe heute besseres Wetter ist.
   CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.de), bearbeitet
 - Ortsdaten: GeoNames (https://www.geonames.org), Lizenz CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/deed.de), bearbeitet
+- Kartendaten: Natural Earth (https://www.naturalearthdata.com), gemeinfrei
 
 Die Angaben sind Prognosen ohne Gewähr und kein Ersatz für amtliche
 Wetterwarnungen.

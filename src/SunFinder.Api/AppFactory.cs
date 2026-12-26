@@ -10,6 +10,7 @@ public static class AppFactory
     public static WebApplication Create(string[] args, Action<IServiceCollection>? overrides = null)
     {
         var builder = WebApplication.CreateSlimBuilder(args);
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
         var services = builder.Services;
 
         var options = builder.Configuration.GetSection("Weather").Get<WeatherOptions>() ?? new WeatherOptions();
@@ -29,11 +30,14 @@ public static class AppFactory
         services.AddSingleton<WeatherStore>();
         services.AddSingleton<WeatherUpdater>();
         services.AddSingleton<WeatherResponses>();
+        services.AddSingleton<WebApp>();
         services.AddHostedService<WeatherUpdateService>();
         overrides?.Invoke(services);
 
         var app = builder.Build();
         app.Services.GetRequiredService<WeatherStore>().LoadFromDisk();
+        app.UseSecurityHeaders();
+        app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = _ => Task.CompletedTask });
         app.MapSunFinderEndpoints();
         return app;
     }

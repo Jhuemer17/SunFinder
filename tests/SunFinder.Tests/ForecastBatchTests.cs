@@ -6,9 +6,9 @@ namespace SunFinder.Tests;
 
 public class ForecastBatchTests
 {
-    private static readonly Place Vienna = new("901", "Wien, Innere Stadt", "Wien", 48.20906, 16.37135, 171);
-    private static readonly Place Innsbruck = new("70101", "Innsbruck", "Tirol", 47.26266, 11.39454, 574);
-    private static readonly Place Graz = new("60101", "Graz", "Steiermark", 47.06667, 15.45, 353);
+    private static readonly Place Vienna = new("901", "Wien, Innere Stadt", "Wien", 48.20906, 16.37135, 171, 1000, "natur");
+    private static readonly Place Innsbruck = new("70101", "Innsbruck", "Tirol", 47.26266, 11.39454, 574, 1000, "natur");
+    private static readonly Place Graz = new("60101", "Graz", "Steiermark", 47.06667, 15.45, 353, 1000, "natur");
 
     private static ForecastResponse Recorded(Func<string, string>? change = null)
     {
@@ -59,7 +59,7 @@ public class ForecastBatchTests
     [Fact]
     public void Rejects_a_response_without_the_requested_place()
     {
-        var linz = new Place("40101", "Linz", "Oberösterreich", 48.30639, 14.28611, 266);
+        var linz = new Place("40101", "Linz", "Oberösterreich", 48.30639, 14.28611, 266, 1000, "natur");
         Assert.Throws<InvalidDataException>(() => ForecastBatch.From(Recorded(), [Vienna, Innsbruck, linz]));
     }
 

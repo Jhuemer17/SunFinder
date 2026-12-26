@@ -7,13 +7,13 @@ namespace SunFinder.Api.Weather;
 /// <summary>Builds the /api/weather body once per snapshot, hour and stale state.</summary>
 public sealed class WeatherResponses(WeatherStore store, WeatherOptions options, TimeProvider clock)
 {
-    private sealed record Entry(WeatherSnapshot Snapshot, DateTimeOffset FirstHour, bool Stale, CompressedJson? Response);
+    private sealed record Entry(WeatherSnapshot Snapshot, DateTimeOffset FirstHour, bool Stale, CompressedContent? Response);
 
     private readonly Lock _building = new();
     private volatile Entry? _entry;
 
     /// <summary>Null if there is no snapshot or it does not cover the current hour any more.</summary>
-    public CompressedJson? GetCurrent()
+    public CompressedContent? GetCurrent()
     {
         if (store.Current is not { } snapshot) return null;
 
@@ -33,7 +33,7 @@ public sealed class WeatherResponses(WeatherStore store, WeatherOptions options,
         bool Matches(Entry? e) => e is not null && ReferenceEquals(e.Snapshot, snapshot) && e.FirstHour == first && e.Stale == stale;
     }
 
-    private static CompressedJson? Build(WeatherSnapshot snapshot, DateTimeOffset first, DateTimeOffset last, bool stale)
+    private static CompressedContent? Build(WeatherSnapshot snapshot, DateTimeOffset first, DateTimeOffset last, bool stale)
     {
         var hourCount = snapshot.Hours.Count;
         var selected = Enumerable.Range(0, hourCount).Where(h => snapshot.Hours[h] >= first && snapshot.Hours[h] <= last).ToArray();
@@ -75,7 +75,7 @@ public sealed class WeatherResponses(WeatherStore store, WeatherOptions options,
             json.WriteEndObject();
         }
 
-        return new CompressedJson(buffer.WrittenSpan.ToArray());
+        return CompressedContent.Json(buffer.WrittenSpan.ToArray());
     }
 
     private static string Format(DateTimeOffset time) => time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);

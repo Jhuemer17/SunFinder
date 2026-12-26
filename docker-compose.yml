@@ -1,0 +1,38 @@
+name: sunfinder
+
+services:
+  sunfinder:
+    build: .
+    image: sunfinder
+    restart: unless-stopped
+    # Only reachable from the server itself; the reverse proxy adds HTTPS.
+    ports:
+      - "127.0.0.1:${SUNFINDER_PORT:-8085}:8080"
+    volumes:
+      - weather:/data
+    environment:
+      # Hexadecimal, 96 MB: the GC collects before the container limit is reached.
+      DOTNET_GCHeapHardLimit: "0x6000000"
+    mem_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Reports 200 even with old weather data, because a restart would not help.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+
+volumes:
+  weather:

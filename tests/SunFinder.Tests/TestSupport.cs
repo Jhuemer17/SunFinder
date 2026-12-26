@@ -105,7 +105,7 @@ internal sealed class TestSystem : IDisposable
     {
         Clock = new TestClock(now);
         Places = new PlaceList(Enumerable.Range(0, placeCount)
-            .Select(i => new Place($"{i}", $"Ort {i}", "Tirol", 46.5 + i * 0.1, 11 + i * 0.1, 500)).ToArray());
+            .Select(i => new Place($"{i}", $"Ort {i}", "Tirol", 46.5 + i * 0.1, 11 + i * 0.1, 500, 1000, "natur")).ToArray());
         Options = new WeatherOptions
         {
             DataDirectory = Path.Combine(Path.GetTempPath(), "sunfinder-tests", Guid.NewGuid().ToString("N")),

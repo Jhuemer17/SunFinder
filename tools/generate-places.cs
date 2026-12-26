@@ -55,6 +55,8 @@ var rules = new SortedDictionary<string, int>();
 var distances = new List<double>();
 var output = new StringBuilder("[\n");
 var names = new List<string>();
+var landscapes = new SortedDictionary<string, int>();
+var unpopulated = new List<string>();
 
 foreach (var m in municipalities.OrderBy(m => m.Admin3, StringComparer.Ordinal))
 {
@@ -72,9 +74,14 @@ foreach (var m in municipalities.OrderBy(m => m.Admin3, StringComparer.Ordinal))
 
     var state = states[m.Admin1];
     names.Add($"{name} ({state})");
+    var population = m.Population > 0 ? m.Population : chosen.Population;
+    if (population == 0) unpopulated.Add(name);
+    var landscape = isVienna || population >= 20_000 ? "stadt" : population >= 2_000 ? "haeuser" : "natur";
+    landscapes[landscape] = landscapes.GetValueOrDefault(landscape) + 1;
+
     if (output.Length > 2) output.Append(",\n");
     output.Append(CultureInfo.InvariantCulture,
-        $"{{\"id\":\"{m.Admin3}\",\"name\":\"{Escape(name)}\",\"state\":\"{Escape(state)}\",\"lat\":{chosen.Lat:0.#####},\"lon\":{chosen.Lon:0.#####},\"elevation\":{chosen.Elevation}}}");
+        $"{{\"id\":\"{m.Admin3}\",\"name\":\"{Escape(name)}\",\"state\":\"{Escape(state)}\",\"lat\":{chosen.Lat:0.#####},\"lon\":{chosen.Lon:0.#####},\"elevation\":{chosen.Elevation},\"population\":{population},\"landscape\":\"{landscape}\"}}");
 }
 
 output.Append("\n]\n");
@@ -84,6 +91,8 @@ foreach (var (rule, count) in rules) Console.Error.WriteLine($"{rule}: {count}")
 distances.Sort();
 Console.Error.WriteLine($"Distance km: median {distances[distances.Count / 2]:F2}, p95 {distances[distances.Count * 95 / 100]:F2}, max {distances[^1]:F2}");
 Console.Error.WriteLine($"Names used twice within a state: {string.Join(", ", names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key))}");
+Console.Error.WriteLine($"Landscapes: {string.Join(", ", landscapes.Select(l => $"{l.Key} {l.Value}"))}");
+Console.Error.WriteLine($"Population unknown: {unpopulated.Count} {string.Join(", ", unpopulated)}");
 Console.Error.WriteLine($"{names.Count} places written.");
 return 0;
 

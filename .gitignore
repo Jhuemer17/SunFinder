@@ -10,6 +10,11 @@ TestResults/
 # Node
 node_modules/
 dist/
+
+# Vite-Build
+src/SunFinder.Api/wwwroot/
+
+# Logs
 *.log
 
 # IDE / OS

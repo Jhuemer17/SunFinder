@@ -1,0 +1,12 @@
+# Only what the build needs
+*
+!Directory.Build.props
+!docs/
+!src/
+!web/
+
+**/bin/
+**/obj/
+**/node_modules/
+**/runtime-data/
+src/SunFinder.Api/wwwroot/
