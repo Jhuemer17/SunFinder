@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Radius } from '../config';
-import { at, places, summer, SUNNY, weather, type HourValues } from '../test/fixtures';
+import { at, places, summer, SUNNY, tomorrow, weather, type HourValues } from '../test/fixtures';
 import { compare } from './comparison';
-import { hourCells, isGoodAtHome, kindAt, outlook, thinOut, type Rated } from './rating';
+import { hourCells, isGoodAtHome, kindAt, kindFor, kindOfDay, outlook, thinOut, type Rated } from './rating';
 import { arrivalAfter, situationAt } from './situation';
 import { kindOfSymbol } from './symbols';
-import { HOUR, MINUTE } from './time';
+import { formatClock, HOUR, localHour, MINUTE } from './time';
 
 const P = places();
 const first = <T>(list: readonly T[]): T => {
@@ -77,7 +77,7 @@ describe('Bewertung am Tag', () => {
     expect(hits[100].map(h => h.place.name)).toEqual(['Gutenstein']);
     const hit = first(hits[100]);
     expect(hit.km).toBeGreaterThan(50);
-    expect(hit.gain).toBeCloseTo((at('16:05') - hit.arrival) / HOUR, 1);
+    expect(hit.gain).toBeCloseTo((at('16:05') - (hit.arrival ?? 0)) / HOUR, 1);
     expect(hit).toMatchObject({ head: '+5 h', why: 'sonnig bis zuletzt' });
     expect(hits[50]).toEqual([]);
   });
@@ -182,4 +182,54 @@ it('ordnet jedem Wettersymbol eine Landschaft zu', () => {
   expect([1, 3, 4, 5, 6, 9, 12, 15, 24, 27, 31].map(kindOfSymbol)).toEqual(['sonne', 'teils', 'wolkig', 'bedeckt', 'nebel', 'regen', 'schneeregen', 'schnee', 'schnee', 'gewitter', 'schneegewitter']);
   expect(kindOfSymbol(null)).toBeNull();
   expect(kindOfSymbol(99)).toBeNull();
+});
+
+describe('Morgen', () => {
+  const runTomorrow = (now: number, values: HourValues[]) => compare(tomorrow(now, values), P, HOME, situationAt(now, vienna, 'morgen'));
+
+  it('reicht von Sonnenaufgang bis Sonnenuntergang des nächsten Tages, zu jeder Tageszeit', () => {
+    for (const time of ['00:05', '12:00', '23:50']) {
+      const s = situationAt(at(time), vienna, 'morgen');
+      expect(s).toMatchObject({ day: 'morgen', mode: 'tag', dark: false, tooLate: false });
+      expect([formatClock(s.from), formatClock(s.to), localHour(s.skyAt)]).toEqual(['7:44', '16:06', 13]);
+      expect(s.from).toBeGreaterThan(at('00:00', '2026-12-27'));
+    }
+  });
+
+  it('stimmt im Sommer und vor beiden Zeitumstellungen', () => {
+    const june = situationAt(summer('21:00'), vienna, 'morgen');
+    expect((june.to - june.from) / HOUR).toBeGreaterThan(16);
+    expect(hourCells(tomorrow(summer('21:00'), [SUNNY]), 0, june)).toHaveLength(16);
+    // Vergleichswerte von timeanddate.com: 29.3. 6:39 bis 19:20, 25.10. 6:28 bis 16:47
+    for (const [now, rise, set] of [[at('20:00', '2026-03-28'), 6.65, 19.33], [summer('20:00', '2026-10-24'), 6.47, 16.78]] as const) {
+      const s = situationAt(now, vienna, 'morgen');
+      expect(Math.abs(localHour(s.from) - rise)).toBeLessThan(0.05);
+      expect(Math.abs(localHour(s.to) - set)).toBeLessThan(0.05);
+      expect(localHour(s.skyAt)).toBe(13);
+      expect(compare(tomorrow(now, [SUNNY]), P, HOME, s).homeOutlook.sunHours).toBeCloseTo((s.to - s.from) / HOUR);
+    }
+  });
+
+  it('bewertet den ganzen Tag ohne Anfahrt, auch spät am Abend', () => {
+    const { hits, situation } = runTomorrow(at('23:30'), [{}, SUNNY]);
+    const hit = first(hits[100]);
+    expect(hit).toMatchObject({ arrival: null, from: situation.from, why: 'sonnig bis zuletzt', head: '+8½ h' });
+    expect(hit.gain).toBeCloseTo((situation.to - situation.from) / HOUR);
+    expect(hourCells(tomorrow(at('23:30'), [SUNNY]), 0, situation).some(c => c.gone)).toBe(false);
+  });
+
+  it('lässt das Wetterbild zu den Sonnenstunden passen', () => {
+    const now = at('18:00');
+    const s = situationAt(now, vienna, 'morgen');
+    const kind = (values: HourValues) => kindOfDay(tomorrow(now, [values]), 0, s);
+    expect(kind({ symbol: 9 })).toBe('regen');
+    expect(kind({ symbol: 15 })).toBe('schnee');
+    expect(kind({ symbol: 6 })).toBe('nebel');
+    expect(kind({ symbol: 5 })).toBe('bedeckt');
+    expect(kind({ ...SUNNY, symbol: 17 })).toBe('sonne');
+    expect(kind({ symbol: 5, sunshine: 1500 })).toBe('teils');
+    expect(kind({ symbol: null })).toBe('bedeckt');
+    expect(kind({ symbol: null, sunshine: null, cloudCover: null, precipitation: null })).toBe('teils');
+    expect(kindFor(tomorrow(now, [{ symbol: 9 }]), 0, s, null)).toBe('regen');
+  });
 });

@@ -4,11 +4,11 @@ Stand: 26.12.2026
 
 ## Ziel
 
-SunFinder zeigt, wo in der Nähe **jetzt und heute** besseres Wetter ist als am
+SunFinder zeigt, wo in der Nähe **heute oder morgen** besseres Wetter ist als am
 eigenen Standort. Web-App, als PWA installierbar, ohne Login und ohne
 Nutzerdaten am Server.
 
-**Nicht in V1:** Webcams, Tagesauswahl, Fahrzeit per Routing, Ausflugsziele,
+**Nicht in V1:** Webcams, Tage nach morgen, Fahrzeit per Routing, Ausflugsziele,
 Benachrichtigungen.
 
 ## Ansicht
@@ -21,6 +21,8 @@ Aufbau und User-Flow zeigt der [Klick-Dummy](klickdummy/index.html), das Aussehe
 - **Trefferliste:** bessere Orte im Umkreis mit Entfernung und Vorteil, z. B.
   „42 km, +3 h Sonne, sonnig bis 15:30“ oder abends „18 km, klar statt
   bewölkt, 3 °C milder“.
+- **Heute oder Morgen:** Umschalter über den Treffern. Die App startet immer mit
+  Heute. Spät am Abend, wenn sich heute nichts mehr lohnt, bietet sie Morgen an.
 - **Liste oder Karte:** Umschalter über den Treffern, beide zeigen dieselben Orte.
   Ein Tipp auf der Karte wählt den Ort aus, darunter erscheint sein Eintrag. Die
   gewählte Ansicht bleibt erhalten.
@@ -31,7 +33,7 @@ Aufbau und User-Flow zeigt der [Klick-Dummy](klickdummy/index.html), das Aussehe
 
 ## Bewertung
 
-Es gibt zwei Modi. Maßgeblich ist der Sonnenuntergang am eigenen Standort; alle
+**Heute** gibt es zwei Modi. Maßgeblich ist der Sonnenuntergang am eigenen Standort; alle
 Orte werden im selben Modus verglichen.
 
 | | Tag | Abend |
@@ -42,6 +44,9 @@ Orte werden im selben Modus verglichen.
 | Zählt mittel | Regen und Böen (Abzug) | klarer Himmel |
 | Zählt leicht | Temperatur | mild, Böen (Abzug) |
 
+- **Morgen:** Es zählt der ganze Tag von Sonnenaufgang bis Sonnenuntergang, bei dir wie
+  am Zielort. Die Anfahrt spielt keine Rolle, weil die Abfahrt noch offen ist. Einen
+  Abendvergleich gibt es für morgen nicht.
 - **Wechsel:** eine Stunde vor Sonnenuntergang, weil sich ab dann keine Stunde mehr
   Sonne gewinnen lässt.
 - **Ausdünnen:** Nachbarorte haben fast dasselbe Wetter. Von nahe beieinander

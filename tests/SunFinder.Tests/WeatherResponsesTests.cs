@@ -93,6 +93,74 @@ public class WeatherResponsesTests
         Assert.Equal(places.GetProperty("version").GetString(), Parse(system).GetProperty("placesVersion").GetString());
     }
 
+    [Theory]
+    [InlineData("2026-06-10T12:20Z", "2026-06-10T23:00Z", "2026-06-11T22:00Z", 24)]
+    [InlineData("2026-06-10T21:59Z", "2026-06-10T23:00Z", "2026-06-11T22:00Z", 24)]
+    [InlineData("2026-06-10T22:00Z", "2026-06-11T23:00Z", "2026-06-12T22:00Z", 24)]
+    // The next day is 2026-03-29 with 23 hours, or 2026-10-25 with 25
+    [InlineData("2026-03-28T12:00Z", "2026-03-29T00:00Z", "2026-03-29T22:00Z", 23)]
+    [InlineData("2026-10-24T12:00Z", "2026-10-24T23:00Z", "2026-10-25T23:00Z", 25)]
+    // The clocks change today
+    [InlineData("2026-03-29T00:30Z", "2026-03-29T23:00Z", "2026-03-30T22:00Z", 24)]
+    [InlineData("2026-10-25T00:30Z", "2026-10-26T00:00Z", "2026-10-26T23:00Z", 24)]
+    public async Task Tomorrow_is_the_whole_next_local_day(string now, string first, string last, int count)
+    {
+        using var system = new TestSystem(now);
+        system.Api.ModelRun = now[..11] + "00:00+00:00";
+        await system.UpdateAsync();
+
+        var root = ParseTomorrow(system);
+        var hours = root.GetProperty("hours").EnumerateArray().Select(h => h.GetDateTimeOffset()).ToArray();
+
+        Assert.Equal(count, hours.Length);
+        Assert.Equal(DateTimeOffset.Parse(first, CultureInfo.InvariantCulture), hours[0]);
+        Assert.Equal(DateTimeOffset.Parse(last, CultureInfo.InvariantCulture), hours[^1]);
+
+        // The fake numbers its hours from the start of the fetch hour.
+        var offset = (int)(hours[0] - LocalDay.StartOfHour(system.Clock.Now)).TotalHours;
+        Assert.Equal(offset, root.GetProperty("values").GetProperty("sunshine")[0][0].GetInt32());
+        Assert.Equal(count, root.GetProperty("values").GetProperty("symbol")[6].GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Tomorrow_is_kept_until_midnight_and_then_becomes_today()
+    {
+        using var system = new TestSystem("2026-06-10T20:20Z"); // 22:20 local
+        system.Api.ModelRun = "2026-06-10T18:00+00:00";
+        await system.UpdateAsync();
+        var tomorrow = system.Responses.GetTomorrow();
+        var hours = ParseTomorrow(system).GetProperty("hours").GetRawText();
+
+        system.Clock.Now = system.Clock.Now.AddMinutes(99); // 23:59
+        Assert.Same(tomorrow, system.Responses.GetTomorrow());
+
+        system.Clock.Now = system.Clock.Now.AddMinutes(1);
+        Assert.NotSame(tomorrow, system.Responses.GetTomorrow());
+        Assert.Equal("2026-06-11T23:00:00Z", ParseTomorrow(system).GetProperty("hours")[0].GetString());
+        Assert.Equal(hours, Parse(system).GetProperty("hours").GetRawText());
+    }
+
+    [Fact]
+    public async Task Tomorrow_is_missing_unless_the_snapshot_covers_all_of_it()
+    {
+        using var system = new TestSystem("2026-06-10T08:20Z");
+        Assert.Null(system.Responses.GetTomorrow());
+
+        // Labels start at 08:00Z, so the last one needed (06-11T22:00Z) is number 39.
+        system.Api.HourCount = 38;
+        await system.UpdateAsync();
+        Assert.NotNull(system.Responses.GetCurrent());
+        Assert.Null(system.Responses.GetTomorrow());
+
+        system.Api.HourCount = 39;
+        system.Api.ModelRun = "2026-06-10T06:00+00:00";
+        await system.UpdateAsync();
+        Assert.NotNull(system.Responses.GetTomorrow());
+    }
+
     private static JsonElement Parse(TestSystem system) =>
         JsonDocument.Parse(system.Responses.GetCurrent()!.Raw).RootElement;
+
+    private static JsonElement ParseTomorrow(TestSystem system) =>
+        JsonDocument.Parse(system.Responses.GetTomorrow()!.Raw).RootElement;
 }

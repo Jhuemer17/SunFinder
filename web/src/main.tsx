@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { navigate, parseRoute } from './app/router';
-import { readCachedData } from './app/useForecast';
 import { captureInstallPrompt } from './app/useInstall';
+import { readCachedData } from './data/api';
 import './styles.css';
 import { App } from './ui/App';
 import { ErrorBoundary } from './ui/ErrorBoundary';

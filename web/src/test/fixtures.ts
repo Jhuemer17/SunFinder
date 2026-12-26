@@ -15,9 +15,15 @@ const BASE: Record<Parameter, number | null> = { temperature: 5, cloudCover: 90,
 export const SUNNY: HourValues = { cloudCover: 5, sunshine: 3600, symbol: 1 };
 
 /** Antwort von /api/weather ab der laufenden Stunde bis Mitternacht; je Ort gelten die Werte den ganzen Tag */
-export function rawWeather(now: number, perPlace: HourValues[], extra: Record<string, unknown> = {}) {
+export const rawWeather = (now: number, perPlace: HourValues[], extra?: Record<string, unknown>) =>
+  response(Math.floor(now / HOUR) * HOUR, localMidnight(now, 1), perPlace, extra);
+/** Antwort von /api/weather/tomorrow */
+export const rawTomorrow = (now: number, perPlace: HourValues[], extra?: Record<string, unknown>) =>
+  response(localMidnight(now, 1), localMidnight(now, 2), perPlace, extra);
+
+function response(from: number, until: number, perPlace: HourValues[], extra: Record<string, unknown> = {}) {
   const hours: string[] = [];
-  for (let end = Math.floor(now / HOUR) * HOUR + HOUR; end <= localMidnight(now, 1); end += HOUR) hours.push(new Date(end).toISOString());
+  for (let end = from + HOUR; end <= until; end += HOUR) hours.push(new Date(end).toISOString());
   const values = Object.fromEntries(
     (Object.keys(BASE) as Parameter[]).map(p => [p, RAW_PLACES.map((_, i) => hours.map(() => ({ ...BASE, ...perPlace[i] })[p]))]),
   );
@@ -26,6 +32,7 @@ export function rawWeather(now: number, perPlace: HourValues[], extra: Record<st
 
 export const places = () => parsePlaces({ version: 'v1', places: RAW_PLACES });
 export const weather = (now: number, perPlace: HourValues[]) => parseWeather(rawWeather(now, perPlace));
+export const tomorrow = (now: number, perPlace: HourValues[]) => parseWeather(rawTomorrow(now, perPlace));
 /** Wiener Winterzeit */
 export const at = (time: string, date = '2026-12-26') => Date.parse(`${date}T${time}:00+01:00`);
 export const summer = (time: string, date = '2026-06-21') => Date.parse(`${date}T${time}:00+02:00`);

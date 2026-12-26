@@ -55,6 +55,28 @@ it('fährt in beide Richtungen und kommt an', () => {
   expect(land.idle).toBe(true);
 });
 
+it('lässt die Uhr beim Tageswechsel vorwärts durch die Nacht laufen und zurück rückwärts', () => {
+  const { canvas } = checkedCanvas();
+  const land = new Landscape(canvas);
+  const hour = () => (land as unknown as { env: { hour: number } }).env.hour;
+  land.go(createScene(source('1', 'natur')), 0);
+  land.set({ hour: 20, ...WEATHER.regen });
+  land.set({ hour: 12.5, ...WEATHER.sonne }, 1);
+  const seen: number[] = [];
+  for (let i = 0; i < 150; i++) {
+    if (i === 20) land.set({ hour: 12.5, ...WEATHER.teils }); // Neues Wetter unterwegs ändert die Richtung nicht
+    land.frame(1 / 30);
+    seen.push(hour());
+  }
+  expect(seen.every((h, i) => i === 0 || h >= (seen[i - 1] ?? 0))).toBe(true);
+  expect(seen[0]).toBeLessThan(0);
+  expect(hour()).toBeCloseTo(12.5);
+  land.set({ hour: 20, ...WEATHER.regen }, -1);
+  expect(hour()).toBeCloseTo(36.5);
+  for (let i = 0; i < 150; i++) land.frame(1 / 30);
+  expect(hour()).toBeCloseTo(20);
+});
+
 it('gibt jedem Ort immer dieselbe Szene, Wien mit Wahrzeichen', () => {
   expect(createScene(source('7', 'natur'))).toEqual(createScene(source('7', 'natur')));
   const vienna = createScene(source('901', 'stadt'));

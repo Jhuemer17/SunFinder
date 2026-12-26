@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { at, RAW_PLACES, rawWeather } from '../test/fixtures';
-import { cachedForecast, covers, fetchForecast, fetchPlaces, NoDataError, parsePlaces, parseWeather } from './api';
+import { at, RAW_PLACES, rawTomorrow, rawWeather } from '../test/fixtures';
+import { covers, fetchForecast, fetchPlaces, isTomorrow, NoDataError, parsePlaces, parseWeather, readCachedData } from './api';
 import { locate } from './geolocation';
 import { loadSettings, saveSettings } from './storage';
 
@@ -58,6 +58,27 @@ describe('API', () => {
     expect(covers(w, at('00:00', '2026-12-27'))).toBe(false);
   });
 
+  it('erkennt am Datum, ob eine Prognose für morgen ist', () => {
+    const w = parseWeather(rawTomorrow(now, []));
+    expect(w.starts).toHaveLength(24);
+    expect(isTomorrow(w, now)).toBe(true);
+    expect(isTomorrow(w, at('23:59'))).toBe(true);
+    expect(isTomorrow(w, at('00:00', '2026-12-27'))).toBe(false);
+    expect(covers(w, at('00:00', '2026-12-27'))).toBe(true);
+    expect(isTomorrow(parseWeather(rawWeather(now, [])), now)).toBe(false);
+  });
+
+  it('merkt sich morgen getrennt und verwirft, was nicht zur Ortsliste passt', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      json(url === '/api/places' ? { version: 'v1', places: RAW_PLACES } : url.endsWith('/tomorrow') ? rawTomorrow(now, []) : rawWeather(now, []))));
+    const { places } = await fetchForecast(null, 'morgen');
+    await vi.waitFor(async () => expect((await readCachedData()).morgen?.starts[0]).toBe(at('00:00', '2026-12-27')));
+    expect((await readCachedData()).heute).toBeNull();
+    vi.stubGlobal('fetch', vi.fn(async () => json(rawWeather(now, [], { placesVersion: 'v0' }))));
+    await expect(fetchForecast(places)).rejects.toThrow();
+    expect((await readCachedData()).heute).toBeNull();
+  });
+
   it('leitet eine fehlende Landschaft ab', () => {
     const bare = [{ population: 500 }, { population: 5000 }, { population: 30000 }, { state: 'Wien' }].map((p, i) => ({ id: String(i), name: 'x', lat: 48, lon: 16, ...p }));
     expect(parsePlaces({ version: 'v', places: bare }).places.map(p => p.landscape)).toEqual(['natur', 'haeuser', 'stadt', 'stadt']);
@@ -80,11 +101,11 @@ describe('API', () => {
   });
 
   it('meldet 503 als fehlende Daten und behält den Cache', async () => {
-    expect(await cachedForecast()).toBeNull();
+    expect(await readCachedData()).toEqual({ places: null, heute: null, morgen: null });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/weather' ? json(rawWeather(now, [])) : json({ version: 'v1', places: RAW_PLACES }))));
     await fetchForecast(null);
     vi.stubGlobal('fetch', vi.fn(async () => json({}, 503)));
     await expect(fetchForecast(null)).rejects.toBeInstanceOf(NoDataError);
-    await vi.waitFor(async () => expect((await cachedForecast())?.weather.starts[0]).toBe(at('10:00')));
+    await vi.waitFor(async () => expect((await readCachedData()).heute?.starts[0]).toBe(at('10:00')));
   });
 });

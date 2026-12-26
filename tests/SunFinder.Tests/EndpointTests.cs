@@ -49,6 +49,32 @@ public sealed class EndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await GetAsync("/api/weather", etag: response.Headers.ETag)).StatusCode);
     }
 
+    [Fact]
+    public async Task Tomorrow_has_its_own_etag_and_the_same_headers()
+    {
+        var missing = await Http.GetAsync("/api/weather/tomorrow");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, missing.StatusCode);
+        Assert.Equal("application/problem+json", missing.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("no-store", missing.Headers.CacheControl!.ToString());
+        Assert.Equal(TimeSpan.FromMinutes(1), missing.Headers.RetryAfter!.Delta);
+
+        await UpdateAsync();
+        var today = await Http.GetAsync("/api/weather");
+        var response = await GetAsync("/api/weather/tomorrow", "br");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("br", response.Content.Headers.ContentEncoding.Single());
+        Assert.Equal("no-cache", response.Headers.CacheControl!.ToString());
+        Assert.NotEqual(today.Headers.ETag, response.Headers.ETag);
+        Assert.Equal(24, (await JsonAsync(await Http.GetAsync("/api/weather/tomorrow"))).GetProperty("hours").GetArrayLength());
+
+        // Still the same body an hour later, but a new one after local midnight.
+        _clock.Now = _clock.Now.AddHours(1);
+        Assert.Equal(HttpStatusCode.NotModified, (await GetAsync("/api/weather/tomorrow", etag: response.Headers.ETag)).StatusCode);
+        _clock.Now = new DateTimeOffset(2026, 6, 10, 22, 0, 0, TimeSpan.Zero);
+        Assert.NotEqual(HttpStatusCode.NotModified, (await GetAsync("/api/weather/tomorrow", etag: response.Headers.ETag)).StatusCode);
+    }
+
     [Theory]
     [InlineData("br, gzip", "br")]
     [InlineData("gzip", "gzip")]

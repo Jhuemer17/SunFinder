@@ -1,4 +1,4 @@
-import { hourCells, kindAt, type Rated } from '../core/rating';
+import { hourCells, kindFor, type Rated } from '../core/rating';
 import type { Situation } from '../core/situation';
 import { skyHour } from '../core/sun';
 import type { Places, Weather } from '../data/types';
@@ -18,13 +18,13 @@ export function HitCard({ hit, weather, places, situation }: Props) {
   const index = places.indexOf.get(place.id) ?? -1;
   return (
     <button type="button" className="hit" data-key={place.id} onClick={() => navigate(`/ort/${place.id}`)}>
-      <Thumbnail place={place} kind={kindAt(weather, index, arrival)} hour={skyHour(situation.now, situation.sun)} />
+      <Thumbnail place={place} kind={kindFor(weather, index, situation, arrival)} hour={skyHour(situation.skyAt, situation.sun)} />
       <span>
         <span className="name">{place.name}</span>
         <span className="meta">{Math.round(hit.km)} km, {hit.why}</span>
       </span>
       <span className="gain">{hit.head}</span>
-      <Strip cells={hourCells(weather, index, situation, arrival)} situation={situation} />
+      <Strip cells={hourCells(weather, index, situation, arrival ?? undefined)} situation={situation} />
     </button>
   );
 }

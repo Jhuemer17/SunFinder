@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { goBack, goHome, navigate, useRoute } from '../app/router';
-import { useForecast, type CachedData } from '../app/useForecast';
+import { useForecast, weatherFor } from '../app/useForecast';
 import { useHome } from '../app/useHome';
 import { useNow } from '../app/useNow';
 import { compare } from '../core/comparison';
-import { hourCells, kindAt, outlook, rate, temperatureAt } from '../core/rating';
-import { situationAt } from '../core/situation';
+import { hourCells, kindFor, outlook, rate, temperatureAt } from '../core/rating';
+import { situationAt, type Day } from '../core/situation';
 import { skyHour, sunTimes } from '../core/sun';
-import { covers } from '../data/api';
+import { localMidnight } from '../core/time';
+import type { CachedData } from '../data/api';
 import { loadSettings, saveSettings, type Settings } from '../data/storage';
 import { WEATHER } from '../landscape/environment';
 import type { SheetKind } from '../stage/sheet';
 import { Stage } from '../stage/stage';
 import { DataProblem, problemTitle, type DataProblemKind } from './DataProblem';
 import { DetailPage } from './DetailPage';
-import { Hero, PlacePill, type HeroContent } from './Hero';
+import { Hero, PlacePill, useLast, type HeroContent } from './Hero';
 import { Icon, Logo } from './icons';
 import { InfoPage, LegalPage } from './InfoPages';
 import { ListPage } from './ListPage';
@@ -41,7 +42,8 @@ export function App({ cached }: { cached: CachedData }) {
   const change = useCallback((next: Partial<Settings>) => setSettings(s => ({ ...s, ...next })), []);
   useEffect(() => saveSettings(settings), [settings]);
 
-  const { places, weather, status, refreshing, clockOff, refresh } = useForecast(cached);
+  const forecast = useForecast(cached);
+  const { places, load } = forecast;
   const scroll = useRef(0);
   const [selected, setSelected] = useState<string | null>(null);
   const onChoice = useCallback((home: string) => {
@@ -62,16 +64,23 @@ export function App({ cached }: { cached: CachedData }) {
   };
 
   // ---------- Wetter und Vergleich ----------
-  const covered = weather !== null && covers(weather, now);
-  const usable = covered ? weather : null;
-  const outdated = weather !== null && !covered;
+  // Gemerkt wird das Datum: Um Mitternacht wird aus "morgen" von selbst wieder "heute"
+  const tomorrow = localMidnight(now, 1);
+  const [pickedDate, setPickedDate] = useState<number | null>(null);
+  const day: Day = home && pickedDate === tomorrow ? 'morgen' : 'heute';
+  const pickDay = (next: Day) => setPickedDate(next === 'morgen' ? tomorrow : null);
+
+  const { weather, status, refreshing, clockOff } = forecast[day];
+  const usable = weatherFor(day, forecast, now);
+  const outdated = weather !== null && weather !== usable;
+  const missing = day === 'morgen' && !usable;
   // Hängt absichtlich nicht am Wetter selbst: Passt auch die neue Antwort nicht, reicht ein Versuch je Minute
   useEffect(() => {
-    if (outdated) void refresh();
-  }, [outdated, now, refresh]);
+    if (outdated || missing) void load(day);
+  }, [outdated, missing, day, now, load]);
 
   const homeCoords = home?.coords ?? DEFAULT_COORDS;
-  const situation = useMemo(() => situationAt(now, homeCoords), [now, homeCoords]);
+  const situation = useMemo(() => situationAt(now, homeCoords, day), [now, homeCoords, day]);
   const comparison = useMemo(() => (usable && places && home ? compare(usable, places, home, situation) : null), [usable, places, home, situation]);
 
   const target = route.name === 'ort' ? (places?.places[places.indexOf.get(route.id) ?? -1] ?? null) : null;
@@ -87,9 +96,11 @@ export function App({ cached }: { cached: CachedData }) {
   // ---------- Welche Ansicht? ----------
   const failed = status === 'failed' || status === 'no-data';
   let dataProblem: DataProblemKind | null = null;
-  if (weather && !covered && failed) dataProblem = 'expired';
-  else if (weather && !covered && clockOff) dataProblem = 'clock';
-  else if (!weather && failed) dataProblem = status === 'no-data' ? 'no-data' : 'offline';
+  if (!usable && failed) {
+    if (status === 'no-data' && day === 'morgen') dataProblem = 'no-tomorrow';
+    else if (weather && day === 'heute') dataProblem = 'expired';
+    else dataProblem = status === 'no-data' ? 'no-data' : 'offline';
+  } else if (!usable && weather && clockOff) dataProblem = 'clock';
   else if (comparison && !comparison.usable) dataProblem = 'no-home-data';
 
   let view: View;
@@ -97,7 +108,7 @@ export function App({ cached }: { cached: CachedData }) {
   else if (locating && !(failed && !places)) view = 'laden';
   else if (route.name === 'ort') view = dataProblem || (usable && target) ? 'ort' : 'laden';
   else if (settings.home === null || (places && !home)) view = 'start';
-  else view = dataProblem || comparison ? 'liste' : 'laden';
+  else view = dataProblem || comparison || day === 'morgen' ? 'liste' : 'laden';
 
   const viewKey = view === 'ort' && route.name === 'ort' ? `ort/${route.id}` : view;
   const previous = useRef<{ key: string; view: View } | null>(null);
@@ -132,18 +143,24 @@ export function App({ cached }: { cached: CachedData }) {
   useLayoutEffect(() => stage.current?.show(KIND[view], detent), [viewKey, view, detent]);
 
   const shownPlace = view === 'ort' ? target : view === 'start' || view === 'laden' ? null : (home?.place ?? null);
-  const at = view === 'ort' && rated ? rated.arrival : now;
+  const at = (view === 'ort' && rated?.arrival) || now;
+  const known = shownPlace && usable && places ? kindFor(usable, places.indexOf.get(shownPlace.id) ?? -1, situation, at) : null;
+  // Lädt morgen noch, bleibt das Wetter stehen, statt kurz aufzuklaren
+  const lastKind = useLast(known);
   // Vor der ersten Ortung kennen wir kein Wetter, dort zeigt die App ihre schönste Seite
-  const kind = shownPlace && usable && places ? kindAt(usable, places.indexOf.get(shownPlace.id) ?? -1, at) : 'sonne';
-  const paintedView = useRef<View | null>(null);
+  const kind = known ?? (day === 'morgen' && lastKind ? lastKind : 'sonne');
+  const { skyAt } = situation;
+  const painted = useRef<{ view: View; day: Day } | null>(null);
   useLayoutEffect(() => {
-    const from = paintedView.current;
-    paintedView.current = view;
+    const from = painted.current;
+    painted.current = { view, day };
     const scene = shownPlace ? sceneFor(shownPlace) : defaultScene();
     const coords = shownPlace ?? homeCoords;
-    const hour = skyHour(now, sunTimes(now, coords.lat, coords.lon));
-    stage.current?.paint(scene, { hour, ...WEATHER[kind] }, from === null ? 0 : from === 'ort' && view !== 'ort' ? -1 : 1);
-  }, [view, shownPlace, homeCoords, kind, now]);
+    const hour = skyHour(skyAt, sunTimes(skyAt, coords.lat, coords.lon));
+    const direction = from === null ? 0 : from.view === 'ort' && view !== 'ort' ? -1 : 1;
+    const turn = from === null || from.day === day ? 0 : day === 'morgen' ? 1 : -1;
+    stage.current?.paint(scene, { hour, ...WEATHER[kind] }, direction, turn);
+  }, [view, day, shownPlace, homeCoords, kind, skyAt]);
 
   const { dark } = situation;
   useEffect(() => {
@@ -163,10 +180,11 @@ export function App({ cached }: { cached: CachedData }) {
     const index = places.indexOf.get(shownPlace.id) ?? -1;
     const own = view === 'liste';
     const { from, to, sun } = situation;
+    const there = rated?.outlook ?? outlook(usable, index, from, to, sun);
     const headline = own && comparison
       ? homeHeadline(comparison.homeOutlook, situation, kind)
-      : targetHeadline(rated?.outlook ?? outlook(usable, index, from, to, sun), situation, { reachable: !home || rated !== null, compared: home !== null });
-    heroContent = { name: shownPlace.name, temperature: temperatureAt(usable, index, at), headline, cells: hourCells(usable, index, situation), situation, own, gps: home?.gps ?? false };
+      : targetHeadline(there, situation, { reachable: !home || rated !== null, compared: home !== null });
+    heroContent = { name: shownPlace.name, temperature: day === 'morgen' ? there.maxTemperature : temperatureAt(usable, index, at), headline, cells: hourCells(usable, index, situation), situation, own, gps: home?.gps ?? false };
   }
   const pill = heroContent ?? (main && shownPlace ? { name: shownPlace.name, own: view === 'liste', gps: home?.gps ?? false } : null);
   const fit = KIND[view] === 'fit';
@@ -175,25 +193,25 @@ export function App({ cached }: { cached: CachedData }) {
   const page = () => {
     if (view === 'start') return <StartPage evening={situation.mode === 'abend'} onLocate={() => void locateNow()} />;
     if (view === 'laden') return <WaitPage reason={locating ? 'standort' : 'wetter'} onChoose={chooseManually} />;
-    if (view === 'suche') return <SearchPage places={places} problem={problem} failed={failed} onLocate={() => void locateNow()} onRetry={() => void refresh()} onChoose={id => { choose(id); void goHome(); }} />;
-    if (view === 'info') return <InfoPage weather={weather} now={now} />;
+    if (view === 'suche') return <SearchPage places={places} problem={problem} failed={failed} onLocate={() => void locateNow()} onRetry={() => void load('heute')} onChoose={id => { choose(id); void goHome(); }} />;
+    if (view === 'info') return <InfoPage weather={usable} now={now} />;
     if (view === 'impressum' || view === 'datenschutz') return <LegalPage page={view} />;
-    if (dataProblem) {
+    if (dataProblem && (view === 'ort' || !places || !home)) {
       return (
         <>
           <div className="head"><h2 tabIndex={-1}>{problemTitle(dataProblem)}</h2></div>
-          <div className="body"><DataProblem kind={dataProblem} busy={refreshing} onRetry={() => void refresh()} /></div>
+          <div className="body"><DataProblem kind={dataProblem} busy={refreshing} onRetry={() => void load(day)} /></div>
         </>
       );
     }
-    if (!usable || !places) return null;
-    if (view === 'ort' && target) {
+    if (view === 'ort' && target && usable && places) {
       return <DetailPage place={target} rated={rated} home={home} comparison={comparison} weather={usable} places={places} situation={situation} notice={notice} onLocate={() => void locateNow()} />;
     }
-    if (!comparison || !home) return null;
+    if (!places || !home) return null;
     return (
       <ListPage
-        comparison={comparison} weather={usable} places={places} home={home} notice={notice} scroll={scroll}
+        day={day} comparison={comparison} weather={usable} places={places} home={home} notice={notice} scroll={scroll}
+        problem={dataProblem} busy={refreshing} onRetry={() => void load(day)} onDay={pickDay}
         radius={settings.radius} view={settings.view} selected={selected}
         onRadius={radius => change({ radius })} onView={next => change({ view: next })} onSelect={setSelected}
       />

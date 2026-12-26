@@ -21,7 +21,8 @@ export interface Outlook {
 export interface Rated {
   place: Place;
   km: number;
-  arrival: number;
+  /** `null` für morgen: Da zählt der ganze Tag, nicht die Anfahrt */
+  arrival: number | null;
   /** Beginn des Zeitfensters an diesem Ort */
   from: number;
   outlook: Outlook;
@@ -142,8 +143,8 @@ function dayWhy(weather: Weather, index: number, from: number, to: number, sun: 
 /** Vergleicht einen Ort mit zu Hause. `null`: nicht rechtzeitig erreichbar oder keine Daten. */
 export function rate(weather: Weather, index: number, place: Place, home: Coords, homeOutlook: Outlook, s: Situation): Rated | null {
   const km = distanceKm(home, place);
-  const arrival = arrivalAfter(s.now, km);
-  const from = Math.max(arrival, s.from);
+  const arrival = s.day === 'heute' ? arrivalAfter(s.now, km) : null;
+  const from = Math.max(arrival ?? s.from, s.from);
   if (from >= s.to) return null;
 
   const there = outlook(weather, index, from, s.to, s.sun);
@@ -209,6 +210,39 @@ export function kindAt(weather: Weather, index: number, at: number): WeatherKind
 
 export const temperatureAt = (weather: Weather, index: number, at: number) =>
   value(weather, 'temperature', index, hourIndex(weather, at));
+
+/**
+ * Wetterart eines ganzen Tages. Überwiegt Niederschlag und bleibt es eher trüb, zeigt sie den,
+ * sonst entscheidet der Sonnenanteil. So passt das Bild immer zu den angezeigten Sonnenstunden.
+ */
+export function kindOfDay(weather: Weather, index: number, { from, to, sun }: Situation): WeatherKind {
+  const hours = new Map<WeatherKind, number>();
+  let known = 0;
+  for (const [h, start] of weather.starts.entries()) {
+    const part = overlap(start, from, to);
+    const kind = kindOfSymbol(value(weather, 'symbol', index, h));
+    if (part <= 0 || !kind) continue;
+    hours.set(kind, (hours.get(kind) ?? 0) + part);
+    known += part;
+  }
+  const most = (kinds: WeatherKind[]) => kinds.reduce((a, b) => ((hours.get(b) ?? 0) > (hours.get(a) ?? 0) ? b : a));
+  const { sunHours, cloud, rain } = outlook(weather, index, from, to, sun);
+  const share = sunHours === null ? null : (sunHours * HOUR) / (to - from);
+  const { wetDayShare, sunnyDay, mixedDay, cloudyDay } = RATING.look;
+
+  const wetKinds: WeatherKind[] = ['regen', 'schneeregen', 'schnee', 'gewitter', 'schneegewitter'];
+  const wet = wetKinds.reduce((sum, k) => sum + (hours.get(k) ?? 0), 0);
+  if (known && wet / known >= wetDayShare && (share ?? 0) < sunnyDay) return most(wetKinds);
+  if (share === null) return known ? most([...hours.keys()]) : kindOfValues(cloud, rain);
+  if (share >= sunnyDay) return 'sonne';
+  if (share >= mixedDay) return 'teils';
+  if (share >= cloudyDay) return 'wolkig';
+  return most(['bedeckt', 'nebel']);
+}
+
+/** Wetterart für die Landschaft: heute zur Stunde `at`, morgen für den ganzen Tag */
+export const kindFor = (weather: Weather, index: number, s: Situation, at: number | null) =>
+  s.day === 'morgen' ? kindOfDay(weather, index, s) : kindAt(weather, index, at ?? s.now);
 
 export interface Cell {
   start: number;

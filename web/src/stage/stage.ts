@@ -44,9 +44,9 @@ export class Stage {
     this.sheet.show(kind, detent);
   }
 
-  paint(scene: Scene, env: Environment, direction: number): void {
+  paint(scene: Scene, env: Environment, direction: number, turn = 0): void {
     this.landscape.go(scene, direction);
-    this.landscape.set(env);
+    this.landscape.set(env, turn);
     this.wake();
   }
 

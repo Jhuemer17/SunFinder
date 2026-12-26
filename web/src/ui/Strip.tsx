@@ -7,7 +7,7 @@ interface Props {
   cells: Cell[];
   situation: Situation;
   /** Nur im großen Band: Markierung der Ankunft */
-  arrival?: number;
+  arrival?: number | null;
   big?: boolean;
 }
 
@@ -25,7 +25,7 @@ const gapFor = (count: number) => (count > 12 ? 2 : count > 8 ? 3 : 5);
 /** Stundenband: ein Feld je Stunde, die Breite entspricht dem Anteil im Zeitfenster */
 export function Strip({ cells, situation, arrival, big }: Props) {
   const { from, to } = situation;
-  const marker = big && arrival !== undefined && arrival > from && arrival < to ? ((arrival - from) / (to - from)) * 100 : null;
+  const marker = big && arrival != null && arrival > from && arrival < to ? ((arrival - from) / (to - from)) * 100 : null;
   return (
     <div
       className={big ? 'strip big' : 'strip'}
@@ -37,7 +37,8 @@ export function Strip({ cells, situation, arrival, big }: Props) {
         <span
           key={Math.floor(cell.start / HOUR)}
           className={`cell${cell.wet ? ' wet' : ''}${cell.gone ? ' gone' : ''}`}
-          style={{ flexGrow: cell.share, '--c': i } as CSSProperties}
+          // mal 100: Bei einer Summe unter 1 würde Flexbox die Breite nicht ausfüllen
+          style={{ flexGrow: cell.share * 100, '--c': i } as CSSProperties}
         >
           <b style={{ '--v': cell.value < 0.08 ? 0 : Math.max(0.16, cell.value) } as CSSProperties} />
         </span>
@@ -68,7 +69,7 @@ export function Legend({ situation, marker, rain }: { situation: Situation; mark
     <div className="legend">
       <span><i className="g" />{situation.mode === 'abend' ? 'klarer Himmel' : 'Sonne'}</span>
       {(rain || situation.mode === 'abend') && <span><i className="r" />Regen</span>}
-      {marker ? <span><i className="m" />deine Ankunft</span> : <span>blass: noch unterwegs</span>}
+      {situation.day === 'heute' && (marker ? <span><i className="m" />deine Ankunft</span> : <span>blass: noch unterwegs</span>)}
     </div>
   );
 }

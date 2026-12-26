@@ -20,6 +20,7 @@ public sealed class WeatherUpdater(
 
         store.Replace(snapshot);
         responses.GetCurrent();
+        responses.GetTomorrow();
         logger.LogInformation("Fetched model run {ModelRun:u} for {Places} places in {Seconds:F1} s",
             snapshot.ModelRun, snapshot.PlaceCount, watch.Elapsed.TotalSeconds);
         return true;

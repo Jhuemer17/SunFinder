@@ -2,7 +2,7 @@
   "id": "/",
   "name": "SunFinder",
   "short_name": "SunFinder",
-  "description": "Zeigt, wo in deiner Nähe jetzt und heute das Wetter schöner ist.",
+  "description": "Zeigt, wo in deiner Nähe heute oder morgen das Wetter schöner ist.",
   "lang": "de",
   "dir": "ltr",
   "start_url": "/",

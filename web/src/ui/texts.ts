@@ -16,6 +16,10 @@ export function homeHeadline(o: Outlook, s: Situation, kind: WeatherKind): strin
     if (isWet(o)) return snowy(kind) ? 'Heute Abend schneit es bei dir' : 'Heute Abend regnet es bei dir';
     return o.cloud < 35 ? 'Heute Abend bleibt es klar' : 'Heute Abend ist es bewölkt';
   }
+  if (s.day === 'morgen') {
+    if (o.sunHours === null) return 'Keine Werte für morgen';
+    return o.sunHours < 0.75 ? 'Morgen kaum Sonne bei dir' : `Morgen ${formatHalfHours(o.sunHours)}${SPACE}h Sonne bei dir`;
+  }
   if (o.sunHours === null) return 'Keine Werte für heute';
   const begun = s.now >= s.sun.sunrise;
   if (o.sunHours < 0.75) return s.to - s.now < 2 * HOUR ? 'Heute kaum noch Sonne bei dir' : 'Heute kaum Sonne bei dir';
@@ -23,6 +27,10 @@ export function homeHeadline(o: Outlook, s: Situation, kind: WeatherKind): strin
 }
 
 export function targetHeadline(o: Outlook, s: Situation, { reachable, compared }: { reachable: boolean; compared: boolean }): string {
+  if (s.day === 'morgen') {
+    if (o.sunHours === null) return 'Keine Werte für morgen';
+    return o.sunHours < 0.25 ? 'Morgen keine Sonne' : `Morgen ${formatHalfHours(o.sunHours)}${SPACE}h Sonne`;
+  }
   if (!reachable) return 'Heute nicht mehr rechtzeitig erreichbar';
   if (s.mode === 'abend') {
     if (o.cloud === null) return 'Keine Werte für heute Abend';

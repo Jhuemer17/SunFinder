@@ -4,29 +4,52 @@ using SunFinder.Api.Http;
 
 namespace SunFinder.Api.Weather;
 
-/// <summary>Builds the /api/weather body once per snapshot, hour and stale state.</summary>
+/// <summary>Builds the bodies of /api/weather and /api/weather/tomorrow once per snapshot, period and stale state.</summary>
 public sealed class WeatherResponses(WeatherStore store, WeatherOptions options, TimeProvider clock)
 {
     private sealed record Entry(WeatherSnapshot Snapshot, DateTimeOffset FirstHour, bool Stale, CompressedContent? Response);
 
+    private sealed class Slot
+    {
+        public volatile Entry? Entry;
+    }
+
     private readonly Lock _building = new();
-    private volatile Entry? _entry;
+    private readonly Slot _today = new();
+    private readonly Slot _tomorrow = new();
 
     /// <summary>Null if there is no snapshot or it does not cover the current hour any more.</summary>
     public CompressedContent? GetCurrent()
     {
+        var now = clock.GetUtcNow();
+        return Get(_today, now, LocalDay.RemainingHours(now), complete: false);
+    }
+
+    /// <summary>Null if there is no snapshot or it does not cover the whole next local day.</summary>
+    public CompressedContent? GetTomorrow()
+    {
+        var now = clock.GetUtcNow();
+        return Get(_tomorrow, now, LocalDay.NextDay(now), complete: true);
+    }
+
+    // The first label contains the date, so an entry for tomorrow expires at local midnight.
+    private CompressedContent? Get(
+        Slot slot, DateTimeOffset now, (DateTimeOffset First, DateTimeOffset Last) period, bool complete)
+    {
         if (store.Current is not { } snapshot) return null;
 
-        var now = clock.GetUtcNow();
-        var (first, last) = LocalDay.RemainingHours(now);
+        var (first, last) = period;
         var stale = snapshot.IsStale(now, options.StaleAfter);
-        if (Matches(_entry)) return _entry!.Response;
+        var entry = slot.Entry;
+        if (Matches(entry)) return entry!.Response;
 
         lock (_building)
         {
-            if (Matches(_entry)) return _entry!.Response;
-            var entry = new Entry(snapshot, first, stale, Build(snapshot, first, last, stale));
-            _entry = entry;
+            entry = slot.Entry;
+            if (Matches(entry)) return entry!.Response;
+            var covered = !complete || snapshot.Hours[^1] >= last;
+            entry = new Entry(snapshot, first, stale, covered ? Build(snapshot, first, last, stale) : null);
+            slot.Entry = entry;
             return entry.Response;
         }
 

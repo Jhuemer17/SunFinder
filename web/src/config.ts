@@ -39,6 +39,16 @@ export const RATING = {
     tooLateHours: 1,
   },
 
+  /** Aussehen eines ganzen Tages (morgen) in der Landschaft */
+  look: {
+    /** Ab diesem Anteil nasser Stunden ist es ein Regen- oder Schneetag, solange er nicht sonnig ist */
+    wetDayShare: 0.4,
+    /** Sonnenanteile, ab denen der Tag klar, teils bewölkt oder überwiegend bewölkt aussieht */
+    sunnyDay: 0.6,
+    mixedDay: 0.35,
+    cloudyDay: 0.12,
+  },
+
   /** Der Abendmodus beginnt so viele Stunden vor Sonnenuntergang: ab da ist +1 h Sonne unmöglich */
   eveningBeforeSunset: 1,
 } as const;

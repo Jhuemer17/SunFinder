@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readCachedData } from '../app/useForecast';
-import { at, RAW_PLACES, rawWeather, SUNNY, type HourValues } from '../test/fixtures';
+import { readCachedData } from '../data/api';
+import { at, RAW_PLACES, rawTomorrow, rawWeather, SUNNY, type HourValues } from '../test/fixtures';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -10,8 +10,12 @@ let respond: (url: string) => Response | Promise<Response>;
 const requests: string[] = [];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-const serve = (values: HourValues[], extra = {}) => {
-  respond = url => (url === '/api/places' ? json({ version: 'v1', places: RAW_PLACES }) : url === '/api/weather' ? json(rawWeather(Date.now(), values, extra)) : json({}, 404));
+const serve = (values: HourValues[], extra = {}, next: HourValues[] = []) => {
+  respond = url => {
+    if (url === '/api/places') return json({ version: 'v1', places: RAW_PLACES });
+    if (url === '/api/weather') return json(rawWeather(Date.now(), values, extra));
+    return url === '/api/weather/tomorrow' ? json(rawTomorrow(Date.now(), next, extra)) : json({}, 404);
+  };
 };
 const clockAt = (time: string) => vi.useFakeTimers({ toFake: ['Date'], now: at(time) });
 const position = (run: Geolocation['getCurrentPosition'], permission = 'granted') => {
@@ -188,7 +192,7 @@ describe('Zustände', () => {
     await heading('1 Ort mit mehr Sonne');
     const cached = await waitFor(async () => {
       const data = await readCachedData();
-      expect(data.weather).not.toBeNull();
+      expect(data.heute).not.toBeNull();
       return data;
     });
     document.body.replaceChildren();
@@ -197,7 +201,7 @@ describe('Zustände', () => {
     const view = render(<App cached={cached} />);
     await screen.findByText('Du bist offline. Du siehst die Prognose von 7:00 Uhr.');
     view.unmount();
-    vi.setSystemTime(at('09:00', '2026-12-27'));
+    vi.setSystemTime(at('09:00', '2026-12-28'));
     render(<App cached={cached} />);
     await heading('Die Prognose ist abgelaufen');
   });
@@ -212,6 +216,132 @@ describe('Zustände', () => {
     serve([{ sunshine: null }, SUNNY, SUNNY]);
     await start();
     await screen.findByText(/Für deinen Ort gibt es im Moment keine Werte/);
+  });
+});
+
+describe('Morgen', () => {
+  beforeEach(() => {
+    save({ home: '901', radius: 100 });
+    serve([{}, {}, SUNNY], {}, [{ sunshine: 1800, temperature: 7 }, { ...SUNNY, temperature: 11 }]);
+  });
+  const pick = (name: string) => screen.getByRole('button', { name });
+  const h1 = () => screen.getByRole('heading', { level: 1 }).textContent;
+  const goOffline = () => {
+    respond = () => Promise.reject(new TypeError('offline'));
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  };
+  const cachedBoth = () => waitFor(async () => {
+    const data = await readCachedData();
+    expect(data.heute && data.morgen).not.toBeNull();
+    return data;
+  });
+
+  it('Heute, Morgen, Detail, zurück und wieder Heute', async () => {
+    clockAt('18:00');
+    const user = userEvent.setup();
+    await start();
+    await heading('1 Ort für einen schöneren Abend');
+    expect(pick('Heute').getAttribute('aria-pressed')).toBe('true');
+    await user.click(pick('Morgen'));
+    await heading('1 Ort mit mehr Sonne');
+    await waitFor(() => expect(h1()).toMatch(/^Morgen 4½\sh Sonne bei dir$/));
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.querySelector('.temp')?.textContent).toBe('7°');
+    expect(document.querySelector('.mini')?.textContent).toBe('7:4416:06');
+    expect(screen.queryByText(/noch unterwegs/)).toBeNull();
+    expect(localStorage.getItem('sunfinder')).not.toContain('morgen');
+
+    await user.click(screen.getByRole('button', { name: /Gutenstein/ }));
+    await heading(/4\sh mehr Sonne als bei dir/);
+    screen.getByText(/^\d+ km, Niederösterreich$/);
+    screen.getByText(/^Werte für morgen/);
+    expect(screen.queryByText(/Ankunft/)).toBeNull();
+    await waitFor(() => expect(h1()).toMatch(/^Morgen 8½\sh Sonne$/));
+
+    await user.click(pick('Zurück'));
+    await heading('1 Ort mit mehr Sonne');
+    expect(pick('Morgen').getAttribute('aria-pressed')).toBe('true');
+    await user.click(pick('Karte'));
+    screen.getByRole('button', { name: 'Gutenstein, +4 h' });
+    await user.click(pick('Heute'));
+    await heading('1 Ort für einen schöneren Abend');
+  });
+
+  it('springt um Mitternacht auf Heute zurück', async () => {
+    clockAt('23:50');
+    const user = userEvent.setup();
+    await start();
+    await heading('Heute lohnt sich keine Fahrt mehr');
+    await user.click(pick('Morgen ansehen'));
+    expect(document.activeElement).toBe(await heading('1 Ort mit mehr Sonne'));
+    goOffline();
+    vi.setSystemTime(at('00:01', '2026-12-27'));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(pick('Heute').getAttribute('aria-pressed')).toBe('true'));
+    // Ohne Netz dient das gestrige Morgen als heutiger Tag
+    await waitFor(() => expect(h1()).toMatch(/^Heute 4½\sh Sonne bei dir$/));
+    await screen.findByText(/^Du bist offline/);
+    await user.click(pick('Morgen'));
+    await heading('Keine Verbindung');
+    await user.click(pick('Heute'));
+    await heading('1 Ort mit mehr Sonne');
+  });
+
+  it('startet nach Mitternacht offline mit dem gespeicherten Morgen', async () => {
+    clockAt('20:00');
+    await start();
+    await cachedBoth();
+    document.body.replaceChildren();
+    goOffline();
+    vi.setSystemTime(at('08:30', '2026-12-27'));
+    await start();
+    await heading('1 Ort mit mehr Sonne');
+    await screen.findByText(/^Du bist offline/);
+  });
+
+  it('fehlt morgen, bleibt heute unberührt', async () => {
+    const working = respond;
+    respond = url => (url === '/api/weather/tomorrow' ? json({}, 503) : working(url));
+    const user = userEvent.setup();
+    await start();
+    await heading('1 Ort mit mehr Sonne');
+    await user.click(pick('Morgen'));
+    await heading('Für morgen fehlt noch die Prognose');
+    await user.click(pick('Heute'));
+    await heading('1 Ort mit mehr Sonne');
+    expect(screen.queryByText(/nicht erreichbar/)).toBeNull();
+    await user.click(pick('Morgen'));
+    respond = working;
+    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
+    await waitFor(() => expect(h1()).toMatch(/^Morgen 4/));
+  });
+
+  it('zeigt das Laden nur im Ergebnisbereich', async () => {
+    const working = respond;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>(done => (release = done));
+    respond = async url => {
+      if (url === '/api/weather/tomorrow') await gate;
+      return working(url);
+    };
+    const user = userEvent.setup();
+    await start();
+    await heading('1 Ort mit mehr Sonne');
+    await user.click(pick('Morgen'));
+    await heading('Morgen wird geladen');
+    screen.getByText('Wetter wird geladen');
+    expect(pick('50 km')).toBeTruthy();
+    release();
+    await heading('1 Ort mit mehr Sonne');
+  });
+
+  it('nichts Besseres und am schönsten, ohne zu spät zu sein', async () => {
+    clockAt('23:30');
+    serve([{}], {}, [SUNNY]);
+    const user = userEvent.setup();
+    await start();
+    await user.click(await screen.findByRole('button', { name: 'Morgen ansehen' }));
+    await heading('Bei dir ist es morgen am schönsten');
   });
 });
 

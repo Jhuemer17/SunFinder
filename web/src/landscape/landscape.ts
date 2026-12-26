@@ -59,10 +59,18 @@ export class Landscape {
     this.dirty = true;
   }
 
-  set(goal: Environment): void {
-    // Um Mitternacht oder nach einer Pause den kurzen Weg nehmen, nicht rückwärts durch den Tag
-    const gap = goal.hour - this.env.hour;
-    if (Math.abs(gap) > 12) this.env.hour += Math.sign(gap) * 24;
+  /**
+   * Neues Ziel für Licht und Wetter. `turn` bestimmt, wie die Uhrzeit läuft: 1 vorwärts (über Nacht
+   * zum nächsten Tag), -1 zurück, 0 auf dem kurzen Weg.
+   */
+  set(goal: Environment, turn = 0): void {
+    // Kleine Änderungen lassen einen laufenden Tageswechsel in Ruhe
+    if (turn || Math.abs(goal.hour - this.goal.hour) > 1) {
+      this.env.hour = ((this.env.hour % 24) + 24) % 24;
+      const gap = goal.hour - this.env.hour;
+      if (turn > 0 ? gap < 0 : turn === 0 && gap < -12) this.env.hour -= 24;
+      else if (turn < 0 ? gap > 0 : turn === 0 && gap > 12) this.env.hour += 24;
+    }
     this.goal = { ...goal };
     if (this.first) this.env = { ...goal };
     this.first = false;

@@ -2,7 +2,7 @@ import type { Place } from '../src/data/types';
 import { HOUR, localMidnight } from '../src/core/time.ts';
 import { sunTimes } from '../src/core/sun.ts';
 
-export type MockCase = '' | 'nebel' | 'regen' | 'schnee' | 'sonnig' | 'alt';
+export type MockCase = '' | 'ohnemorgen' | 'nebel' | 'regen' | 'schnee' | 'sonnig' | 'alt';
 
 const round = (v: number, digits = 0) => Math.round(v * 10 ** digits) / 10 ** digits;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -18,25 +18,29 @@ function symbolFor(cloud: number, rain: number, temperature: number, storm: bool
   return cloud < 15 ? 1 : cloud < 35 ? 2 : cloud < 60 ? 3 : cloud < 85 ? 4 : 5;
 }
 
-/** Erfundene, aber plausible Antwort von /api/weather */
-export function mockWeather(places: readonly Place[], placesVersion: string, now: number, mode: MockCase) {
+/** Erfundene, aber plausible Antwort von /api/weather oder, mit `tomorrow`, /api/weather/tomorrow */
+export function mockWeather(places: readonly Place[], placesVersion: string, now: number, mode: MockCase, tomorrow = false) {
+  // Muster und Tageszeit zählen ab heute 0 Uhr, damit morgen nahtlos anschließt
+  const today = localMidnight(now);
+  const from = tomorrow ? localMidnight(now, 1) : Math.floor(now / HOUR) * HOUR;
+  const until = localMidnight(now, tomorrow ? 2 : 1);
   const hours: number[] = [];
-  for (let end = Math.floor(now / HOUR) * HOUR + HOUR; end <= localMidnight(now, 1); end += HOUR) hours.push(end);
+  for (let end = from + HOUR; end <= until; end += HOUR) hours.push(end);
   const month = new Date(now).getUTCMonth();
   const season = 9 - 11 * Math.cos(((month + 0.5) / 12) * 2 * Math.PI);
   const names = ['temperature', 'cloudCover', 'sunshine', 'precipitation', 'gust', 'symbol'] as const;
   const values = Object.fromEntries(names.map(n => [n, [] as (number | null)[][]])) as Record<(typeof names)[number], (number | null)[][]>;
 
   places.forEach((p, i) => {
-    const sun = sunTimes(now, p.lat, p.lon);
+    const sun = sunTimes(from, p.lat, p.lon);
     // Hochnebel im Flachland, Sonne am Berg: der typische Wintertag
-    const valleyFog = mode === 'nebel' || mode === '' ? clamp((650 - p.elevation) / 350, 0, 1) * (mode === 'nebel' ? 1 : 0.55) : 0;
+    const valleyFog = mode === 'nebel' || mode === '' || mode === 'ohnemorgen' ? clamp((650 - p.elevation) / 350, 0, 1) * (mode === 'nebel' ? 1 : 0.55) : 0;
     const row = Object.fromEntries(names.map(n => [n, [] as (number | null)[]])) as Record<(typeof names)[number], (number | null)[]>;
     for (const end of hours) {
-      const t = (end - localMidnight(now)) / HOUR;
+      const t = (end - today) / HOUR;
       const base = mode === 'sonnig' ? 0.05 : field(p.lat, p.lon, t);
       const cloud = clamp(base * 95 + valleyFog * 70 + (mode === 'regen' || mode === 'schnee' ? 35 : 0), 0, 100);
-      const rain = mode === 'nebel' || mode === 'sonnig' ? 0 : Math.max(0, cloud - (mode === '' || mode === 'alt' ? 96 : 60)) / 25;
+      const rain = mode === 'nebel' || mode === 'sonnig' ? 0 : Math.max(0, cloud - (mode === '' || mode === 'alt' || mode === 'ohnemorgen' ? 96 : 60)) / 25;
       const temperature = (mode === 'schnee' ? -2 : season) + 5 * Math.sin(((t - 9) / 24) * 2 * Math.PI) - (p.elevation - 200) * 0.0055;
       const lit = clamp((Math.min(end, sun.sunset) - Math.max(end - HOUR, sun.sunrise)) / 1000, 0, 3600);
       row.temperature.push(round(temperature, 1));

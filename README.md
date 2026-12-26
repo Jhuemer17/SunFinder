@@ -1,6 +1,6 @@
 # SunFinder
 
-Zeigt, wo in der Nähe jetzt und heute besseres Wetter ist (Österreich). Konzept:
+Zeigt, wo in der Nähe heute oder morgen besseres Wetter ist (Österreich). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
 - `src/SunFinder.Api`: ASP.NET Core holt die Prognose von GeoSphere Austria, hält sie im
@@ -41,15 +41,17 @@ Umgebungsvariable setzen, z. B. `Weather__DataDirectory=/var/lib/sunfinder`.
 |---|---|
 | `/api/places` | Ortsliste mit `version`, je Ort auch `population` und `landscape` (`natur`, `haeuser`, `stadt`) |
 | `/api/weather` | Werte ab der laufenden Stunde bis Mitternacht (Europe/Vienna) |
+| `/api/weather/tomorrow` | dasselbe für den ganzen nächsten Tag, 503 solange die Prognose nicht so weit reicht |
 | `/health` | `healthy` oder `degraded`, immer mit HTTP 200 |
 
-Zu `/api/weather`:
+Zu beiden Wetter-Endpunkten:
 
 - `values.<parameter>[ort][stunde]`: Orte in der Reihenfolge von `/api/places`, Stunden
   wie in `hours`. Fehlende Werte sind `null`.
 - `placesVersion` muss zur `version` der Ortsliste passen. Sonst die Ortsliste am
   Browser-Cache vorbei neu laden.
-- `hours` (UTC) nennt jeweils das **Ende** der Stunde: Um 14:20 ist der erste Eintrag 15:00.
+- `hours` (UTC) nennt jeweils das **Ende** der Stunde: Um 14:20 ist der erste
+  Eintrag für heute 15:00.
 - `stale` ist `true`, wenn der Modelllauf älter als 12 h ist. Läufe kommen alle 3 h, aber
   mehrere Stunden verzögert. Ein Alter von knapp 7 h war im Test normal.
 

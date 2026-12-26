@@ -42,14 +42,19 @@ export function DetailPage({ place, rated, home, comparison, weather, places, si
   const index = places.indexOf.get(place.id) ?? -1;
   const { from, to, sun } = situation;
   const there = rated?.outlook ?? outlook(weather, index, from, to, sun);
-  const cells = hourCells(weather, index, situation, rated?.arrival);
+  const cells = hourCells(weather, index, situation, rated?.arrival ?? undefined);
   const homeCells = home && hourCells(weather, places.indexOf.get(home.place.id) ?? -1, situation);
   const title = rated ? detailTitle(rated, situation) : targetHeadline(there, situation, { reachable: !home, compared: false });
+  const km = rated && `${Math.round(rated.km)} km`;
+  const subline = rated?.arrival != null ? `${km}, Ankunft gegen ${formatRough(rated.arrival)} Uhr` : [km, place.state].filter(Boolean).join(', ');
+  const basis = situation.day === 'morgen'
+    ? 'Werte für morgen von Sonnenaufgang bis Sonnenuntergang.'
+    : rated ? 'Werte ab deiner Ankunft, grob geschätzt aus der Luftlinie.' : 'Werte ab jetzt.';
   return (
     <>
       <div className="head">
         <h2 tabIndex={-1}>{title}</h2>
-        <p className="soft sub">{rated ? `${Math.round(rated.km)} km, Ankunft gegen ${formatRough(rated.arrival)} Uhr` : place.state}</p>
+        <p className="soft sub">{subline}</p>
       </div>
       <div className="body grow">
         {notice && <p className="notice" role="status">{notice}</p>}
@@ -76,7 +81,7 @@ export function DetailPage({ place, rated, home, comparison, weather, places, si
             </div>
           ))}
         </dl>
-        <p className="foot">{rated ? 'Werte ab deiner Ankunft, grob geschätzt aus der Luftlinie. ' : 'Werte ab jetzt. '}{stamp(weather, situation.now)}.</p>
+        <p className="foot">{basis} {stamp(weather, situation.now)}.</p>
       </div>
     </>
   );

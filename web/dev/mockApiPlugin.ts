@@ -6,7 +6,7 @@ import { mockWeather, type MockCase } from './mockWeather.ts';
 
 /**
  * Nur für `npm run dev:mock`: beantwortet /api im Dev-Server mit erfundenen Daten.
- * Im Browser stellt `?now=2026-06-21T14:00` die Uhr, `?mock=nebel|regen|schnee|sonnig|alt|leer` wählt das Wetter.
+ * Im Browser stellt `?now=2026-06-21T14:00` die Uhr, `?mock=nebel|regen|schnee|sonnig|alt|leer|ohnemorgen` wählt das Wetter.
  */
 export function mockApi(): Plugin {
   return {
@@ -25,9 +25,10 @@ export function mockApi(): Plugin {
           res.end(JSON.stringify(body));
         };
         if (url.pathname === '/api/places') send(200, { version, places });
-        else if (url.pathname === '/api/weather') {
-          if (mode === 'leer') send(503, { title: 'No weather data available yet' });
-          else send(200, mockWeather(places, version, now, mode as MockCase));
+        else if (url.pathname === '/api/weather' || url.pathname === '/api/weather/tomorrow') {
+          const tomorrow = url.pathname.endsWith('/tomorrow');
+          if (mode === 'leer' || (tomorrow && mode === 'ohnemorgen')) send(503, { title: 'No weather data available yet' });
+          else send(200, mockWeather(places, version, now, mode as MockCase, tomorrow));
         } else next();
       });
     },

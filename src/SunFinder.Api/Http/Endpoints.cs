@@ -12,16 +12,10 @@ internal static class Endpoints
             places.Response.ToResult(context, "public, max-age=86400"));
 
         app.MapGet("/api/weather", (HttpContext context, WeatherResponses responses) =>
-        {
-            if (responses.GetCurrent() is { } response) return response.ToResult(context, "no-cache");
+            Weather(context, responses.GetCurrent(), "The server has no forecast for the current hour. Try again in a minute."));
 
-            context.Response.Headers.RetryAfter = "60";
-            context.Response.Headers.CacheControl = "no-store";
-            return Results.Problem(
-                title: "No weather data available yet",
-                detail: "The server has no forecast for the current hour. Try again in a minute.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        });
+        app.MapGet("/api/weather/tomorrow", (HttpContext context, WeatherResponses responses) =>
+            Weather(context, responses.GetTomorrow(), "The server has no forecast for the whole next day. Try again later."));
 
         // Always 200: a restart does not fix old source data, so a watchdog must not react to "degraded".
         app.MapGet("/health", (HttpContext context, WeatherStore store, WeatherOptions options, TimeProvider clock) =>
@@ -41,5 +35,17 @@ internal static class Endpoints
         app.Map("/api/{**path}", () => Results.NotFound());
         app.MapMethods("/{**path}", [HttpMethods.Get, HttpMethods.Head], (HttpContext context, WebApp web, string? path) =>
             web.Get(context, path));
+    }
+
+    private static IResult Weather(HttpContext context, CompressedContent? response, string missing)
+    {
+        if (response is not null) return response.ToResult(context, "no-cache");
+
+        context.Response.Headers.RetryAfter = "60";
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Problem(
+            title: "No weather data available yet",
+            detail: missing,
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 }

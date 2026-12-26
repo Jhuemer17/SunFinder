@@ -1,4 +1,5 @@
-import { HOUR } from '../core/time';
+import type { Day } from '../core/situation';
+import { HOUR, localMidnight } from '../core/time';
 import { apiUrl } from './clock';
 import { PARAMETERS, type LandscapeType, type Place, type Places, type Weather } from './types';
 
@@ -7,7 +8,7 @@ export class NoDataError extends Error {}
 
 const CACHE = 'sunfinder-daten';
 const PLACES = '/api/places';
-const WEATHER = '/api/weather';
+const WEATHER: Record<Day, string> = { heute: '/api/weather', morgen: '/api/weather/tomorrow' };
 
 const LANDSCAPES: readonly LandscapeType[] = ['natur', 'haeuser', 'stadt'];
 
@@ -40,6 +41,9 @@ export function parseWeather(json: unknown): Weather {
 
 /** Gilt die Prognose auch für die laufende Stunde? */
 export const covers = (weather: Weather, now: number) => weather.starts.some(start => now >= start && now < start + HOUR);
+
+/** Beginnt die Prognose genau um die nächste Mitternacht? Eine alte für "morgen" fällt so durch. */
+export const isTomorrow = (weather: Weather, now: number) => weather.starts[0] === localMidnight(now, 1);
 
 // Der Cache wird hier geführt statt im Service Worker: So sind die Daten schon nach dem ersten Besuch offline da.
 async function readCache(path: string): Promise<unknown> {
@@ -74,30 +78,27 @@ export interface Forecast {
   weather: Weather;
 }
 
-export async function cachedPlaces(): Promise<Places | null> {
-  try {
-    return parsePlaces(await readCache(PLACES));
-  } catch {
-    return null;
-  }
-}
+export type CachedData = { places: Places | null } & Record<Day, Weather | null>;
 
-/** Letzter Stand für den sofortigen Start und für offline */
-export async function cachedForecast(): Promise<Forecast | null> {
-  try {
-    const [places, weather] = await Promise.all([readCache(PLACES), readCache(WEATHER)]);
-    const forecast = { places: parsePlaces(places), weather: parseWeather(weather) };
-    return forecast.places.version === forecast.weather.placesVersion ? forecast : null;
-  } catch {
-    return null;
-  }
+/** Letzter Stand vom Gerät für den sofortigen Start und für offline */
+export async function readCachedData(): Promise<CachedData> {
+  const read = async <T>(path: string, parse: (json: unknown) => T): Promise<T | null> => {
+    try {
+      return parse(await readCache(path));
+    } catch {
+      return null;
+    }
+  };
+  const [places, heute, morgen] = await Promise.all([read(PLACES, parsePlaces), read(WEATHER.heute, parseWeather), read(WEATHER.morgen, parseWeather)]);
+  const matching = (weather: Weather | null) => (places && weather?.placesVersion === places.version ? weather : null);
+  return { places, heute: matching(heute), morgen: matching(morgen) };
 }
 
 export const fetchPlaces = async (cache: RequestCache = 'default') => parsePlaces(await request(PLACES, cache));
 
 /** Lädt das Wetter und, falls sie nicht dazu passt, auch die Ortsliste neu */
-export async function fetchForecast(known: Places | null): Promise<Forecast> {
-  const weather = parseWeather(await request(WEATHER, 'no-cache'));
+export async function fetchForecast(known: Places | null, day: Day = 'heute'): Promise<Forecast> {
+  const weather = parseWeather(await request(WEATHER[day], 'no-cache'));
   if (known?.version === weather.placesVersion) return { places: known, weather };
   let places = await fetchPlaces(known ? 'reload' : 'default');
   if (places.version !== weather.placesVersion) places = await fetchPlaces('reload');

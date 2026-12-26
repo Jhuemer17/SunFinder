@@ -14,9 +14,17 @@ public static class LocalDay
     /// </summary>
     public static (DateTimeOffset First, DateTimeOffset Last) RemainingHours(DateTimeOffset now)
     {
-        var tomorrow = TimeZoneInfo.ConvertTime(now, Vienna).Date.AddDays(1);
-        var midnight = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(tomorrow, Vienna), TimeSpan.Zero);
-        return (StartOfHour(now).AddHours(1), midnight);
+        return (StartOfHour(now).AddHours(1), Midnight(now, 1));
+    }
+
+    /// <summary>Hour labels of the whole next local day: 01:00 to the midnight after, 23 to 25 hours.</summary>
+    public static (DateTimeOffset First, DateTimeOffset Last) NextDay(DateTimeOffset now) =>
+        (Midnight(now, 1).AddHours(1), Midnight(now, 2));
+
+    private static DateTimeOffset Midnight(DateTimeOffset now, int daysAhead)
+    {
+        var date = TimeZoneInfo.ConvertTime(now, Vienna).Date.AddDays(daysAhead);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(date, Vienna), TimeSpan.Zero);
     }
 
     public static DateTimeOffset StartOfHour(DateTimeOffset time)
