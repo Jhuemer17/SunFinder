@@ -45,7 +45,6 @@ export function DetailPage({ place, rated, home, comparison, weather, places, si
   const cells = hourCells(weather, index, situation, rated?.arrival);
   const homeCells = home && hourCells(weather, places.indexOf.get(home.place.id) ?? -1, situation);
   const title = rated ? detailTitle(rated, situation) : targetHeadline(there, situation, { reachable: !home, compared: false });
-  const link = routeLink(place);
   return (
     <>
       <div className="head">
@@ -54,7 +53,7 @@ export function DetailPage({ place, rated, home, comparison, weather, places, si
       </div>
       <div className="body grow">
         {notice && <p className="notice" role="status">{notice}</p>}
-        <a className="btn main route" href={link.href} rel="noopener noreferrer" target={link.newTab ? '_blank' : undefined}>Route öffnen</a>
+        <a className="btn main route" href={routeLink(place)} target="_blank" rel="noopener noreferrer">Route öffnen</a>
         {!home && <button type="button" className="btn route" onClick={onLocate}>Mit meinem Standort vergleichen</button>}
         <section className="card">
           <h3>{place.name}</h3>

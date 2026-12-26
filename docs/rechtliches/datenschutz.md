@@ -47,9 +47,8 @@ dafür nur mit unserem Server, GeoSphere erfährt nichts über dich.
 
 ## Route öffnen
 
-Tippst du auf „Route öffnen“, öffnet sich die Karten-App deines Geräts, zum Beispiel
-von Apple oder Google. Wir übergeben ihr nur den Zielort, nicht deinen Standort. Ab dann
-gelten die Datenschutzbestimmungen des jeweiligen Anbieters.
+Tippst du auf „Route öffnen“, öffnet sich Google Maps. Wir übergeben nur den Zielort,
+nicht deinen Standort. Ab dann gelten die Datenschutzbestimmungen von Google.
 
 ## Hosting
 

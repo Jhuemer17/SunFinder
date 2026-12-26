@@ -13,11 +13,8 @@ it('kennt nur die eigenen Adressen', () => {
   for (const path of ['/ort', '/ort/a/b', '/ort/%3Cx', '/quatsch', '/info/x']) expect(parseRoute(path)).toBeNull();
 });
 
-it('gibt der Karten-App nur das Ziel mit', () => {
-  const place = { name: 'Bad Aussee', lat: 47.6, lon: 13.78 };
-  expect(routeLink(place, 'Linux; Android 15')).toEqual({ href: 'geo:47.6,13.78?q=47.6,13.78(Bad%20Aussee)', newTab: false });
-  expect(routeLink(place, 'iPhone').href).toBe('https://maps.apple.com/?daddr=47.6,13.78&q=Bad%20Aussee');
-  expect(routeLink(place, 'Windows NT').href).toBe('https://www.google.com/maps/dir/?api=1&destination=47.6%2C13.78');
+it('gibt Google Maps nur das Ziel mit', () => {
+  expect(routeLink({ lat: 47.6, lon: 13.78 })).toBe('https://www.google.com/maps/dir/?api=1&destination=47.6%2C13.78');
 });
 
 it('bietet die Installation nur an, wenn sie möglich ist', async () => {
