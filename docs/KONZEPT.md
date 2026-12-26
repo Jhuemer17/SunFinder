@@ -129,8 +129,7 @@ Folgendes, das muss die Umsetzung einhalten:
 ## Offene Punkte
 
 1. Gewichte und Schwellen für Tag und Abend abstimmen.
-2. Reverse Proxy für `sunfinder.jellex.at` einrichten (selber Hetzner-Server wie die
-   Kochkartei) und prüfen, dass er keine IP-Adressen protokolliert.
+2. IP-Filter für Caddys Fehlerprotokoll setzen, siehe [BETRIEB.md](BETRIEB.md).
 
 ## Nach V1: Webcams
 

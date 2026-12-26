@@ -6,6 +6,23 @@ HTTPS. Ohne HTTPS gibt es im Browser weder Standortabfrage noch Installation als
 
 Voraussetzung: Docker mit Compose (`docker compose version`) und Git.
 
+## So läuft es am Server
+
+Seit 27.12.2026 live unter <https://sunfinder.jellex.at>.
+
+- **Code:** `~/sunfinder` beim Benutzer `jellex`, geklont von GitHub.
+- **Reverse Proxy:** Caddy, Eintrag in `/etc/caddy/sites/sunfinder.caddy`. Ohne
+  Zugriffsprotokoll, wie die anderen Seiten dort.
+- **Neue Version einspielen**, nachdem sie auf `main` gepusht ist:
+
+  ```
+  ssh jellex@jellex.at "cd ~/sunfinder && git pull && docker compose up -d --build"
+  ```
+
+- **Offen:** Ist der Container einmal nicht erreichbar, schreibt Caddy die Anfrage samt
+  IP-Adresse in sein allgemeines Protokoll. Der globale Filter dagegen (siehe unten bei
+  Caddy) ist noch nicht gesetzt, er würde für alle Seiten am Server gelten.
+
 ## Erstes Mal einrichten
 
 1. **DNS:** `A`-Record `sunfinder.jellex.at` auf die IPv4-Adresse des Servers, `AAAA` auf die
