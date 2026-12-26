@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SunFinder – Klick-Dummy</title>
+<style>
+:root{
+  --desk:#cfdae3; --desk-ink:#1b2c3f; --desk-soft:#4a5d70; --desk-line:#a9bac8;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--desk);color:var(--desk-ink);
+  font:16px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid #1f6fd0;outline-offset:2px}
+h1:focus{outline:none}
+
+/* Werkbank rund um das Handy */
+.bench{display:grid;grid-template-columns:minmax(220px,280px) 390px minmax(220px,300px);
+  gap:40px;justify-content:center;align-items:start;padding:28px 24px}
+.side h2{font-size:18px;margin-bottom:4px}
+.side p{color:var(--desk-soft);font-size:14px}
+.group{border:0;padding:0;margin:20px 0 0}
+.group legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{border:1px solid var(--desk-line);background:transparent;border-radius:6px;padding:6px 10px;font-size:14px}
+.opts button[aria-pressed=true]{background:var(--desk-ink);border-color:var(--desk-ink);color:#fff}
+.notes ul{padding-left:18px;margin:10px 0 0;font-size:14px}
+.notes li{margin-bottom:8px}
+.notes h3{font-size:14px;margin-top:20px}
+
+/* App */
+.phone{--bg:#e8f1f7;--card:#fff;--ink:#14263a;--soft:#4d6175;--line:#cddbe6;--track:#dbe5ed;
+  --water:#9cc3de;--glow:#ffc21a;--rain:#3f78b5;--btn:#ffc21a;--btn-ink:#14263a;--warn:#fff0c4;--warn-ink:#4d3a00;
+  width:390px;height:800px;border-radius:38px;border:9px solid #14202e;background:var(--bg);color:var(--ink);
+  overflow:hidden;position:relative;display:flex;flex-direction:column}
+.phone.night{--bg:#101b30;--card:#1a2843;--ink:#edf2fa;--soft:#a9b8d0;--line:#2e3f60;--track:#2a3a59;
+  --water:#35598a;--glow:#cfdcff;--rain:#5c9be0;--btn:#cfdcff;--btn-ink:#101b30;--warn:#3d3517;--warn-ink:#ffe9a8}
+.phone.night :focus-visible{outline-color:#8fbcff}
+.screen{flex:1;overflow-y:auto;scrollbar-width:none;padding:20px 18px 28px}
+.bar{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:10px}
+.plain{background:none;border:0;padding:10px 0;min-height:44px;color:var(--ink);font-weight:600;text-align:left}
+.brand{font-weight:700;font-size:18px}
+h1{font-size:26px;line-height:1.18;letter-spacing:-.01em;text-wrap:balance}
+.soft{color:var(--soft)}
+.small{font-size:14px}
+.primary{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-weight:700}
+.secondary{display:block;width:100%;min-height:50px;border:1px solid var(--soft);border-radius:12px;background:none;font-weight:600}
+.stack>*+*{margin-top:12px}
+
+.welcome{min-height:100%;display:flex;flex-direction:column}
+.horizon{height:250px;margin:-20px -18px 26px;position:relative;overflow:hidden;background:#a8d1ec;flex:none}
+.horizon i{position:absolute;display:block}
+.horizon .sun{width:104px;height:104px;border-radius:50%;background:#ffc21a;right:58px;top:44px}
+.horizon .m1{inset:90px 0 0 0;background:#5f8fae;clip-path:polygon(0 70%,22% 38%,38% 58%,64% 12%,82% 44%,100% 28%,100% 100%,0 100%)}
+.horizon .fog{left:0;right:0;bottom:0;height:130px;background:linear-gradient(transparent,var(--bg) 88%)}
+.night .horizon{background:#1d2f52}.night .horizon .sun{background:#cfdcff}
+.night .horizon .m1{background:#2f4a72}
+.push{margin-top:auto;padding-top:24px}
+
+.home{padding-bottom:18px;border-bottom:1px solid var(--line)}
+.home .place{background:none;border:0;padding:6px 0;min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.radius{display:flex;align-items:center;justify-content:space-between;margin:16px 0 12px}
+.seg{display:flex;border:1px solid var(--soft);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;min-height:44px;padding:0 13px;font-size:15px}
+.seg button+button{border-left:1px solid var(--soft)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+
+.seg button{white-space:nowrap}
+.radius .seg button{padding:0 10px}
+.map{position:relative;height:350px;margin:0 -18px 12px;overflow:hidden;background:var(--track)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map .area{fill:var(--bg);stroke:var(--soft);stroke-dasharray:4 4}
+.map .water{fill:none;stroke:var(--water);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.map .lake{fill:var(--water)}
+.map text{fill:var(--soft);font-size:12px}
+.pin{position:absolute;transform:translate(-50%,-50%);width:32px;height:32px;padding:0;border:0;background:none}
+.pin::before{content:"";display:block;width:14px;height:14px;margin:auto;border-radius:50%;background:var(--glow);box-shadow:0 0 0 2px var(--ink)}
+.pin span{position:absolute;left:calc(50% + var(--dx,0px));bottom:27px;transform:translateX(-50%);padding:4px 9px;border-radius:12px;background:var(--glow);color:#14263a;font-size:14px;font-weight:700;white-space:nowrap}
+.pin[aria-pressed=true]{z-index:2}
+.pin[aria-pressed=true] span{pointer-events:none}
+.pin[aria-pressed=true]::before,.pin[aria-pressed=true] span{background:var(--ink);color:var(--bg)}
+.me-dot{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);transform:translate(-50%,-50%)}
+.hit{display:block;width:100%;text-align:left;background:var(--card);border:0;border-radius:14px;padding:14px;margin-bottom:10px}
+.hit .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.hit .name{font-size:18px;font-weight:700}
+.hit .gain{font-weight:700;white-space:nowrap}
+.hit .meta{display:block;color:var(--soft);font-size:14px;margin:2px 0 10px}
+
+/* Stundenband: Füllhöhe = Sonne (Tag) oder klarer Himmel (Abend) */
+.strip{display:flex;gap:3px;position:relative}
+.cell{flex:1;height:26px;background:var(--track);border-radius:3px;position:relative;overflow:hidden}
+.cell b{position:absolute;left:0;right:0;bottom:0;background:var(--glow)}
+.cell.wet::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,var(--rain) 0 3px,transparent 3px 7px)}
+.travel{position:absolute;left:0;top:0;bottom:0;background:var(--card);opacity:.72}
+.arrive{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.big .cell{height:56px}
+.home .travel,.home .arrive{display:none}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:5px;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--soft);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--track)}
+.legend .g{background:var(--glow)}
+.legend .r{background:repeating-linear-gradient(115deg,var(--rain) 0 3px,var(--track) 3px 6px)}
+.legend .a{width:2px;height:14px;background:var(--ink)}
+
+.notice{background:var(--warn);color:var(--warn-ink);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.empty{padding:20px 0}
+.empty h2{font-size:20px;margin-bottom:6px;text-wrap:balance}
+.empty .primary,.empty .secondary{margin-top:14px}
+.panel{background:var(--card);border-radius:14px;padding:16px 14px;margin-top:16px}
+.panel h2{font-size:15px;margin-bottom:8px}
+.panel h2+*{margin-top:0}
+.panel .second{margin-top:18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 0;text-align:right;font-weight:400;border-top:1px solid var(--line);font-size:15px}
+th:first-child{text-align:left}
+thead th{border:0;color:var(--soft);font-size:13px}
+td.me{color:var(--soft)}
+.field{width:100%;min-height:50px;border:1px solid var(--soft);border-radius:12px;background:var(--card);padding:0 14px}
+.field::placeholder{color:var(--soft);opacity:1}
+.rows{list-style:none;margin:10px 0 0;padding:0}
+.rows button{width:100%;min-height:52px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}
+.foot{margin-top:18px;font-size:13px;color:var(--soft)}
+.toast{position:absolute;left:18px;right:18px;bottom:18px;background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px}
+.wait{min-height:100%;display:grid;place-content:center;text-align:center;gap:16px}
+.wait i{width:58px;height:58px;border-radius:50%;background:var(--glow);margin:auto;animation:rise 1s ease-in-out infinite alternate}
+@keyframes rise{from{transform:translateY(8px)}to{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.wait i{animation:none}}
+
+@media (max-width:1080px){
+  .bench{grid-template-columns:390px minmax(220px,320px)}
+  .phone{grid-column:1;grid-row:1/3}
+}
+@media (max-width:720px){
+  .bench{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0}
+  .phone{order:-1;flex:none;width:100%;height:100dvh;border:0;border-radius:0}
+  .side{padding:22px 18px}
+}
+</style>
+</head>
+<body>
+<div class="bench">
+  <aside class="side" aria-label="Dummy steuern">
+    <h2>SunFinder Klick-Dummy</h2>
+    <p>Alle Wetterwerte sind erfunden. Hier stellst du die Situation ein, das Handy reagiert darauf.</p>
+    <div id="controls"></div>
+  </aside>
+  <main class="phone" id="phone"><div class="screen" id="screen"></div><div class="toast" id="toast" role="status" hidden></div></main>
+  <aside class="side notes" id="notes" aria-label="Notizen zur Ansicht"></aside>
+</div>
+
+<script>
+// sun = Sonnenanteil je Stunde 10–15 Uhr; cloud = Bewölkung in % je Stunde 18–23 Uhr; rainD/rainN = Regen mm je Stunde
+const P=[
+ ['favoriten','Wien, Favoriten','Wien',48.162,16.382,[0,0,0,.1,.2,0],2,18,[95,95,100,100,95,90],[0,.2,.4,.3,0,0],2,15],
+ ['klosterneuburg','Klosterneuburg','NÖ',48.305,16.325,[0,0,.1,.2,.2,.1],2,20,[90,95,100,95,90,90],[0,.2,.3,.2,0,0],2,18],
+ ['kaltenleutgeben','Kaltenleutgeben','NÖ',48.116,16.199,[0,.1,.3,.4,.3,.1],3,22,[85,90,95,90,80,75],[0,.1,.2,0,0,0],2,16],
+ ['baden','Baden','NÖ',48.007,16.234,[0,.1,.2,.3,.3,.1],3,19,[70,70,75,80,60,55],[0,0,.1,0,0,0],3,14],
+ ['eisenstadt','Eisenstadt','Burgenland',47.846,16.528,[.1,.3,.5,.6,.5,.3],4,38,[35,30,30,25,30,35],[0,0,0,0,0,0],5,30],
+ ['neusiedl','Neusiedl am See','Burgenland',47.949,16.843,[.2,.4,.6,.7,.7,.4],4,52,[25,20,20,15,20,25],[0,0,0,0,0,0],5,44],
+ ['wrneustadt','Wiener Neustadt','NÖ',47.815,16.243,[0,.1,.2,.3,.3,.1],3,17,[55,50,50,45,50,55],[0,0,0,0,0,0],3,12],
+ ['pernitz','Pernitz','NÖ',47.897,15.960,[.3,.6,.9,1,.8,.4],6,16,[30,35,30,30,40,45],[0,0,0,0,0,0],1,10],
+ ['gutenstein','Gutenstein','NÖ',47.876,15.889,[.6,.9,1,1,.9,.6],7,15,[20,15,20,25,25,30],[0,0,0,0,0,0],0,9],
+ ['puchberg','Puchberg am Schneeberg','NÖ',47.787,15.913,[.9,1,1,1,1,.6],8,24,[10,10,10,15,20,20],[0,0,0,0,0,0],1,18],
+ ['semmering','Semmering','NÖ',47.639,15.830,[1,1,1,1,1,.9],9,28,[5,5,10,10,10,15],[0,0,0,0,0,0],2,22],
+ ['moenichkirchen','Mönichkirchen','NÖ',47.510,16.035,[1,1,1,1,1,.8],8,31,[10,10,10,15,15,15],[0,0,0,0,0,0],2,26],
+ ['mariazell','Mariazell','Steiermark',47.773,15.316,[1,1,1,1,.9,.5],7,14,[15,20,30,40,55,60],[0,0,0,0,0,0],-1,11],
+ ['krems','Krems an der Donau','NÖ',48.409,15.614,[0,0,.1,.1,.1,0],2,16,[100,100,95,95,90,90],[.3,.3,.1,0,0,0],2,13],
+ ['retz','Retz','NÖ',48.757,15.956,[0,0,.1,.3,.2,.1],1,27,[80,75,70,70,65,65],[0,0,0,0,0,0],1,20]
+].map(a=>({id:a[0],name:a[1],land:a[2],lat:a[3],lon:a[4],sun:a[5],td:a[6],gd:a[7],cloud:a[8],rainN:a[9],tn:a[10],gn:a[11],rainD:[0,0,0,0,0,0]}));
+
+const S={mode:'tag',perm:'ja',data:'ok',home:'favoriten',gps:true,radius:50,view:'liste',sel:'',route:'start',arg:'',install:true,q:''};
+const $=s=>document.querySelector(s), by=id=>P.find(p=>p.id===id);
+const night=()=>S.mode==='abend', start=()=>night()?18:10, END=()=>night()?24:16;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dist(a,b){const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+const travel=km=>km*1.3/60;
+// Summe ab Stunde t (Bruchteil der angebrochenen Stunde zählt anteilig)
+const from=(arr,t)=>arr.reduce((s,v,i)=>s+v*Math.max(0,Math.min(1,i+1-t)),0);
+const avg=(arr,t)=>from(arr,t)/(arr.length-t);
+const half=h=>{const n=Math.round(h*2),w=Math.floor(n/2);return n===0?'0':(w||'')+(n%2?'½':'')};
+const clock=t=>{const m=Math.round(t*60/5)*5;return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const nightScore=(p,t)=>(from(p.rainN,t)>.05?0:40)+(100-avg(p.cloud,t))*.4+p.tn*2-Math.max(0,p.gn-25)*.5;
+
+function rate(p,h){
+  const km=dist(h,p),t=travel(km),len=6;
+  if(t>=len) return null;
+  const r={p,km,t};
+  if(night()){
+    r.gain=nightScore(p,t)-nightScore(h,0); r.ok=r.gain>=12;r.rank=r.gain;
+    const dry=from(p.rainN,t)<=.05, homeWet=from(h.rainN,0)>.05, dc=avg(h.cloud,0)-avg(p.cloud,t), dT=p.tn-h.tn;
+    r.head=dry&&homeWet?'trocken':dc>=20?'klarer':'milder';
+    const sky=avg(p.cloud,t)<30?'klarer Himmel':avg(p.cloud,t)<75?'teils klar':'bewölkt';
+    r.why=sky+(dT>=2?`, ${dT}° milder`:dT<=-2?`, ${-dT}° kälter`:'');
+  }else{
+    r.sun=from(p.sun,t); r.gain=r.sun-from(h.sun,0); r.ok=r.gain>=1;r.rank=r.gain-Math.max(0,p.gd-35)*.02;
+    r.head=`+${half(r.gain)} h Sonne`;
+    let last=-1;p.sun.forEach((v,i)=>{if(v>=.5)last=i});
+    r.why=last<0?'nur kurz sonnig':last===5?'sonnig bis zum Untergang':`sonnig bis ${10+last+1}:00`;
+  }
+  return r;
+}
+const hits=(radius=S.radius)=>P.filter(p=>p.id!==S.home).map(p=>rate(p,by(S.home))).filter(r=>r&&r.ok&&r.km<=radius).sort((a,b)=>b.rank-a.rank);
+
+function strip(p,t=0,big=false){
+  const vals=night()?p.cloud.map(c=>1-c/100):p.sun, wet=night()?p.rainN:p.rainD, pos=(t/6*100).toFixed(1);
+  const say=night()?`Klarer Himmel je Stunde: ${vals.map((v,i)=>`${18+i} Uhr ${Math.round(v*100)} %${wet[i]>.05?' mit Regen':''}`).join(', ')}`
+                   :`Sonne je Stunde: ${vals.map((v,i)=>`${10+i} Uhr ${Math.round(v*60)} Minuten`).join(', ')}`;
+  return `<span class="strip ${big?'big':''}" role="img" aria-label="${say}">${vals.map((v,i)=>`<span class="cell ${wet[i]>.05?'wet':''}"><b style="height:${v*100}%"></b></span>`).join('')}${t?`<span class="travel" style="width:${pos}%"></span><span class="arrive" style="left:${pos}%"></span>`:''}</span>`;
+}
+const card=r=>`<button class="hit" data-go="ort/${r.p.id}"><span class="top"><span class="name">${r.p.name}</span><span class="gain">${r.head}</span></span><span class="meta">${Math.round(r.km)} km, ${r.why}</span>${strip(r.p,r.t)}</button>`;
+// Schemakarte: eigener Ort in der Mitte, Umkreis füllt die Breite
+const DONAU=[[48.36,15.4],[48.41,15.61],[48.33,16.05],[48.35,16.33],[48.22,16.42],[48.12,16.7],[48.15,16.94],[48.14,17.11]];
+function mapView(list){
+  const h=by(S.home),W=$('#screen').clientWidth||372,H=350,k=(W/2-14)/S.radius;
+  const xy=(lat,lon)=>[W/2+(lon-h.lon)*111.2*Math.cos(h.lat*Math.PI/180)*k,H/2-(lat-h.lat)*111.2*k];
+  const sel=list.find(r=>r.p.id===S.sel)||list[0], taken=[];
+  const pts=list.map(r=>xy(r.p.lat,r.p.lon)).concat([[W/2,H/2]]);
+  // Jeder Ort ist ein Punkt. Ein Schild bekommt er nur, wenn es weder Punkte noch andere Schilder verdeckt.
+  const pins=(sel?[sel,...list.filter(r=>r!==sel)]:[]).map(r=>{
+    const [x,y]=xy(r.p.lat,r.p.lon),on=r===sel,label=night()?r.p.tn+'°':`+${half(r.gain)} h`,w=label.length*8+20;
+    const cx=Math.max(w/2+4,Math.min(W-w/2-4,x)),cy=y-25;
+    const hit=(px,py,ww,hh)=>Math.abs(px-cx)<(ww+w)/2&&Math.abs(py-cy)<(hh+28)/2;
+    const free=on||!(taken.some(t=>hit(t[0],t[1],t[2]+4,30))||pts.some(q=>hit(q[0],q[1],18,18)));
+    if(free) taken.push([cx,cy,w]);
+    return `<button class="pin" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--dx:${(cx-x).toFixed(0)}px" data-sel="${r.p.id}" aria-pressed="${on}" aria-label="${r.p.name}, ${r.head}">${free?`<span>${label}</span>`:''}</button>`});
+  const [lx,ly]=xy(47.84,16.76);
+  return `<div class="map" role="group" aria-label="Karte mit ${list.length} besseren Orten"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><circle class="area" cx="${W/2}" cy="${H/2}" r="${S.radius*k}"/><polyline class="water" points="${DONAU.map(c=>xy(...c).map(n=>n.toFixed(0))).join(' ')}"/><ellipse class="lake" cx="${lx}" cy="${ly}" rx="${5*k}" ry="${14*k}" transform="rotate(12 ${lx} ${ly})"/><text x="${W/2}" y="${H-8}" text-anchor="middle">Schematische Karte</text></svg>${pins.join('')}<span class="me-dot" style="left:${W/2}px;top:${H/2}px" role="img" aria-label="${h.name}"></span></div>${sel?card(sel):''}`;
+}
+const axis=()=>`<div class="axis" aria-hidden="true"><span>jetzt</span><span>${night()?'21:00':'13:00'}</span><span>${night()?'Mitternacht':'Untergang 16:00'}</span></div>`;
+const legend=a=>`<div class="legend"><span><i class="g"></i>${night()?'klar':'Sonne'}</span><span><i></i>Wolken</span>${night()?'<span><i class="r"></i>Regen</span>':''}${a?'<span><i class="a"></i>deine Ankunft</span>':''}</div>`;
+const stamp=()=>S.data==='alt'?'Prognose von gestern, 22:00':S.data==='offline'?`Zuletzt geladen um ${night()?'15:20':'7:40'}`:`Prognose von ${night()?'16:00':'7:00'} Uhr`;
+const back=(to,label)=>`<div class="bar"><button class="plain" data-go="${to}">‹ ${label}</button></div>`;
+
+const V={
+start(){return `<div class="welcome"><div class="horizon" aria-hidden="true"><i class="sun"></i><i class="m1"></i><i class="fog"></i></div>
+  <div class="stack"><h1 tabindex="-1">${night()?'Wo ist der Abend heute schöner?':'Wo scheint heute die Sonne?'}</h1>
+  <p>SunFinder vergleicht das Wetter bei dir mit Orten in der Nähe.</p>
+  <p class="soft small">Dein Standort bleibt auf deinem Gerät. Wir bekommen ihn nie zu sehen.</p></div>
+  <div class="push stack"><button class="primary" data-act="locate">Meinen Standort verwenden</button><button class="secondary" data-go="suche">Ort selbst wählen</button></div></div>`},
+laden(){return `<div class="wait"><i></i><h1 tabindex="-1" style="font-size:20px">Standort wird gesucht</h1></div>`},
+liste(){
+  const h=by(S.home);
+  const bar=`<div class="bar"><span class="brand">SunFinder</span><button class="plain" data-go="info">Info</button></div>`;
+  if(S.data==='leer') return bar+`<div class="empty"><h1 tabindex="-1">Gerade gibt es keine Wetterdaten</h1><p class="soft" style="margin-top:8px">Unser Server hat noch keine Prognose bekommen. Probier es in ein paar Minuten noch einmal.</p><button class="primary" data-act="retry">Noch einmal versuchen</button></div>`;
+  const map=S.view==='karte', list=hits(), sun=from(h.sun,0), wet=from(h.rainN,0)>.05;
+  const head=night()?(wet?'Heute Abend regnet es bei dir':avg(h.cloud,0)<35?'Heute Abend bleibt es klar bei dir':'Heute Abend ist es bewölkt bei dir')
+                    :(sun<.75?'Bei dir zeigt sich die Sonne heute kaum':`Bei dir scheint heute noch ${half(sun)} h die Sonne`);
+  const notice=S.data==='offline'?`<p class="notice">Du bist offline. Du siehst die Daten von ${night()?'15:20':'7:40'} Uhr.</p>`:S.data==='alt'?`<p class="notice">Die Prognose ist älter als sonst und kann danebenliegen.</p>`:'';
+  let body;
+  if(list.length) body=map?mapView(list)+legend(true):list.map(card).join('')+legend(true);
+  else{
+    const good=night()?!wet&&avg(h.cloud,0)<45:sun>=3, next=[50,100].find(x=>x>S.radius&&hits(x).length);
+    body=`<div class="empty"><h2>${good?'Bei dir ist es gerade am schönsten':'In der Nähe ist es auch nicht besser'}</h2><p class="soft">${good?`Im Umkreis von ${S.radius} km bringt dir kein Ort einen spürbaren Vorteil.`:`Im Umkreis von ${S.radius} km sieht es überall ähnlich aus.`}</p>${next?`<button class="primary" data-radius="${next}">Bis ${next} km suchen (${hits(next).length} ${hits(next).length===1?'Ort':'Orte'})</button>`:''}</div>`;
+  }
+  if(map&&!list.length) body=mapView(list)+body;
+  return bar+notice+`<section class="home"><button class="place" data-go="suche">${h.name}${S.gps?' (dein Standort)':''}</button><h1 tabindex="-1">${head}</h1><p class="soft" style="margin:6px 0 14px">Jetzt ${night()?h.tn:h.td-1}°, ${night()?(h.cloud[0]>70?'bedeckt':h.cloud[0]>30?'teils klar':'klar'):(h.sun[0]>.6?'sonnig':h.sun[0]>.2?'teils sonnig':'bedeckt')}</p>${map?'':strip(h,0,true)+axis()}</section>
+  <div class="radius"><div class="seg" role="group" aria-label="Ansicht">${[['liste','Liste'],['karte','Karte']].map(([v,t])=>`<button data-view="${v}" aria-pressed="${v===S.view}">${t}</button>`).join('')}</div><div class="seg" role="group" aria-label="Umkreis">${[25,50,100].map(x=>`<button data-radius="${x}" aria-pressed="${x===S.radius}">${x} km</button>`).join('')}</div></div>
+  ${body}${S.install&&list.length?`<div class="panel"><h2>SunFinder als App</h2><p class="small soft">Leg dir SunFinder auf den Startbildschirm, dann ist er auch offline da.</p><div class="stack" style="margin-top:12px"><button class="secondary" data-act="install">Installieren</button><button class="plain" data-act="noinstall">Nicht jetzt</button></div></div>`:''}
+  <p class="foot">${stamp()}, Daten: GeoSphere Austria</p>`},
+ort(){
+  const p=by(S.arg),h=by(S.home); if(!p) return V.liste();
+  const r=rate(p,h), n=night(), sum=(a,t)=>from(a,t).toFixed(1).replace('.',',');
+  const arr=clock(start()+r.t);
+  const rows=n?[['Himmel klar',Math.round(100-avg(p.cloud,r.t))+' %',Math.round(100-avg(h.cloud,0))+' %'],['Regen',sum(p.rainN,r.t)+' mm',sum(h.rainN,0)+' mm'],['Temperatur',p.tn+'°',h.tn+'°'],['Böen bis',p.gn+' km/h',h.gn+' km/h']]
+             :[['Sonne',half(r.sun)+' h',half(from(h.sun,0))+' h'],['Regen',sum(p.rainD,r.t)+' mm',sum(h.rainD,0)+' mm'],['Höchstwert',p.td+'°',h.td+'°'],['Böen bis',p.gd+' km/h',h.gd+' km/h']];
+  return back('liste',S.view==='karte'?'Karte':'Alle Orte')+`<h1 tabindex="-1">${p.name}</h1><p class="soft" style="margin:4px 0 12px">${p.land}, ${Math.round(r.km)} km entfernt</p>
+  <p style="font-size:19px;font-weight:600">${n?r.why[0].toUpperCase()+r.why.slice(1):`${half(r.sun)} h Sonne, wenn du jetzt losfährst`}</p><p class="soft small" style="margin-top:4px">Du wärst ungefähr um ${arr} Uhr dort.</p>
+  <section class="panel"><h2>${p.name}</h2>${strip(p,r.t,true)}<h2 class="second">${h.name}</h2>${strip(h,0,true)}${axis()}${legend(true)}</section>
+  <section class="panel"><table><thead><tr><th scope="col">Ab Ankunft</th><th scope="col">Dort</th><th scope="col">Bei dir</th></tr></thead><tbody>${rows.map(x=>`<tr><th scope="row">${x[0]}</th><td><strong>${x[1]}</strong></td><td class="me">${x[2]}</td></tr>`).join('')}</tbody></table></section>
+  <div class="stack" style="margin-top:18px"><button class="primary" data-act="route">Route öffnen</button></div>
+  <p class="foot">Ankunft grob geschätzt aus der Luftlinie. ${stamp()}.</p>`},
+suche(){
+  return back(S.seen?'liste':'start','Zurück')+`<div class="stack"><h1 tabindex="-1">Welcher Ort?</h1>${S.denied?'<p class="notice">Der Standort ist für SunFinder gesperrt. Wähl einfach einen Ort aus. Freigeben kannst du ihn in den Browser-Einstellungen.</p>':''}
+  <label class="small" for="q">Gemeinde oder Wiener Bezirk</label><input class="field" id="q" type="search" autocomplete="off" placeholder="z. B. Baden" value="${esc(S.q)}"></div>
+  <ul class="rows">${S.denied?'':'<li><button data-act="locate"><strong>Meinen Standort verwenden</strong></button></li>'}</ul><ul class="rows" id="res" style="margin-top:0">${results()}</ul>`},
+info(){return back('liste','Zurück')+`<h1 tabindex="-1">Info</h1>
+  <section class="panel"><h2>So rechnet SunFinder</h2><p class="small">Tagsüber zählt die Sonne von deiner Ankunft bis zum Untergang. Abends zählt, ob es trocken, klar und mild ist, bis Mitternacht. Die Fahrzeit schätzen wir grob aus der Luftlinie.</p></section>
+  <section class="panel"><h2>Daten</h2><p class="small">Wetter: GeoSphere Austria, CC BY 4.0. Orte: GeoNames, CC BY 4.0. ${stamp()}, neue Prognosen kommen etwa alle 3 Stunden.</p></section>
+  <ul class="rows"><li><button data-act="install">Als App installieren</button></li><li><button data-go="impressum">Impressum</button></li><li><button data-go="datenschutz">Datenschutz</button></li></ul>`},
+impressum(){return back('info','Info')+`<h1 tabindex="-1">Impressum</h1><p style="margin-top:12px">Hier steht der Text aus docs/rechtliches/impressum.md.</p>`},
+datenschutz(){return back('info','Info')+`<h1 tabindex="-1">Datenschutz</h1><p style="margin-top:12px">Hier steht der Text aus docs/rechtliches/datenschutz.md.</p>`}
+};
+function results(){
+  const q=S.q.trim().toLowerCase(), r=P.filter(p=>p.name.toLowerCase().includes(q));
+  return r.length?r.map(p=>`<li><button data-home="${p.id}"><span>${p.name}</span><span class="soft small">${p.land}</span></button></li>`).join(''):`<li class="soft" style="padding:14px 0">Kein Ort gefunden. Im Dummy gibt es nur ${P.length} Orte.</li>`;
+}
+
+const N={
+start:['Erster Start',['Erklärt den Nutzen, bevor der Browser nach dem Standort fragt.','Erscheint nur beim ersten Mal, danach geht es direkt zur Liste.'],['Brauchen wir den Startbildschirm, oder fragen wir sofort nach dem Standort?']],
+laden:['Standortsuche',['Dauert am echten Gerät meist nur kurz.'],[]],
+liste:['Hauptansicht',['Oben du, darunter bessere Orte. Der beste steht ganz oben.','Das Band zeigt jede Stunde ab jetzt. Der Strich ist deine Ankunft, die Zeit davor ist abgeblendet.','Ein Tipp auf deinen Ort öffnet die Ortswahl.','Liste und Karte zeigen dieselben Orte. Beim Zurückgehen bleibt deine Ansicht erhalten.','Auf der Karte wählt ein Tipp den Ort aus, der Eintrag darunter öffnet das Detail.','Schilder zeigen tagsüber die zusätzliche Sonne, abends die Temperatur. Wo es eng wird, bleibt nur der Punkt.','Mit 25 km siehst du den leeren Zustand.'],['Reicht die Reihung nach Wetter, oder willst du auch nach Nähe sortieren?','Ist das Stundenband ohne Erklärung verständlich?','Soll die App mit der Liste oder mit der Karte starten?']],
+ort:['Ortsdetail',['Direkter Vergleich auf derselben Zeitachse.','Die Route öffnet die Karten-App am Gerät. Dorthin geht nur das Ziel.','Nach V1 kommen hier die Webcams dazu.'],['Fehlt dir hier ein Wert?','Soll man einen Ort teilen können?']],
+suche:['Ortswahl',['Für alle ohne Standortfreigabe, oder zum Planen von woanders aus.','Die Suche läuft am Gerät.'],['Sollen zuletzt gewählte Orte oben stehen?']],
+info:['Info',['Sammelt alles Seltene, damit die Hauptansicht ohne Menü auskommt.'],[]],
+impressum:['Impressum',['Text liegt schon im Repo.'],[]],datenschutz:['Datenschutz',['Text liegt schon im Repo.'],[]]};
+
+const C=[['mode','Tageszeit',[['tag','Tag, 10 Uhr'],['abend','Abend, 18 Uhr']]],
+ ['perm','Standortabfrage',[['ja','Wird erlaubt'],['nein','Wird abgelehnt']]],
+ ['data','Wetterdaten',[['ok','Aktuell'],['alt','Veraltet'],['offline','Offline'],['leer','Keine Daten']]]];
+function controls(){
+  $('#controls').innerHTML=C.map(([k,l,o])=>`<fieldset class="group"><legend>${l}</legend><div class="opts">${o.map(([v,t])=>`<button data-set="${k}:${v}" aria-pressed="${S[k]===v}">${t}</button>`).join('')}</div></fieldset>`).join('')
+  +`<fieldset class="group"><legend>Springen zu</legend><div class="opts"><button data-act="reset">Erster Start</button><button data-jump="favoriten:50">Trefferliste</button><button data-jump="favoriten:25">Nichts Besseres</button><button data-jump="semmering:50">Bei dir am schönsten</button></div></fieldset>`;
+}
+let timer,tt;
+function render(focus){
+  $('#phone').classList.toggle('night',night());
+  if(S.route==='liste') S.seen=true;
+  $('#screen').innerHTML=(V[S.route]||V.start)();
+  const n=N[S.route]||N.start;
+  $('#notes').innerHTML=`<h2>${n[0]}</h2><ul>${n[1].map(x=>`<li>${x}</li>`).join('')}</ul>${n[2].length?`<h3>Offene Fragen</h3><ul>${n[2].map(x=>`<li>${x}</li>`).join('')}</ul>`:''}`;
+  controls();
+  if(focus){$('#screen').scrollTop=0;$('#screen h1')?.focus({preventScroll:true})}
+}
+const go=r=>{if(location.hash==='#/'+r) route(); else location.hash='#/'+r};
+function route(){
+  clearTimeout(timer);
+  const [r,a='']=location.hash.replace(/^#\//,'').split('/');
+  S.route=Object.hasOwn(V,r)?r:'start';S.arg=a;S.q='';
+  if(S.route==='laden') timer=setTimeout(()=>{
+    if(S.perm==='ja'){S.home='favoriten';S.gps=true;S.denied=false;location.replace('#/liste')}
+    else{S.denied=true;location.replace('#/suche')}},900);
+  render(true);
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2600)}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.go) go(d.go);
+  else if(d.radius){S.radius=+d.radius;render();$(`.seg [data-radius="${S.radius}"]`)?.focus({preventScroll:true})}
+  else if(d.view||d.sel){const top=$('#screen').scrollTop;if(d.view)S.view=d.view;else S.sel=d.sel;render();$('#screen').scrollTop=top;$(d.view?`[data-view="${d.view}"]`:`[data-sel="${d.sel}"]`).focus({preventScroll:true})}
+  else if(d.home){S.home=d.home;S.gps=false;S.sel='';go('liste')}
+  else if(d.set){const[k,v]=d.set.split(':');S[k]=v;if(k==='perm')S.denied=false;render();$(`[data-set="${d.set}"]`).focus()}
+  else if(d.jump){const[h,r]=d.jump.split(':');S.home=h;S.gps=true;S.radius=+r;S.data='ok';go('liste')}
+  else if(d.act==='locate') go('laden');
+  else if(d.act==='reset'){Object.assign(S,{seen:false,denied:false,install:true,radius:50,home:'favoriten',gps:true,data:'ok',view:'liste',sel:''});go('start')}
+  else if(d.act==='retry'){S.data='ok';render(true)}
+  else if(d.act==='route') toast('Hier öffnet sich die Karten-App mit dem Ziel.');
+  else if(d.act==='install') toast('Hier erscheint der Installationsdialog des Browsers.');
+  else if(d.act==='noinstall'){S.install=false;render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#res').innerHTML=results()}});
+addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>

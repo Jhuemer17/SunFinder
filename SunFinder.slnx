@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/SunFinder.Api/SunFinder.Api.csproj" />
+  <Project Path="tests/SunFinder.Tests/SunFinder.Tests.csproj" />
+</Solution>
