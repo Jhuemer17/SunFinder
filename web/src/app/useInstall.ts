@@ -23,8 +23,9 @@ export function captureInstallPrompt(): void {
   });
 }
 
+/** Android startet im Vollbild, wo es das nicht gibt (iPhone, PC) als eigenes Fenster */
 const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 const isAppleMobile = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);

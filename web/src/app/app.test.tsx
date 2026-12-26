@@ -47,3 +47,14 @@ it('bietet die Installation nur an, wenn sie möglich ist', async () => {
   await userEvent.click(screen.getByText('Als App installieren'));
   screen.getByText(/Zum Home-Bildschirm/);
 });
+
+it('startet installiert im Vollbild und bietet dort keine Installation mehr an', () => {
+  const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as Record<string, string>;
+  expect(manifest.display).toBe('fullscreen');
+  const real = window.matchMedia;
+  window.matchMedia = query => ({ ...real(query), matches: query.includes('display-mode: fullscreen') });
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
+  render(<InfoPage weather={null} now={0} />);
+  expect(screen.queryByText('Als App installieren')).toBeNull();
+  window.matchMedia = real;
+});
