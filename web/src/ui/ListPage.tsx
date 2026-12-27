@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { RADII, type Radius } from '../config';
-import type { Comparison } from '../core/comparison';
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { MAX_RADIUS } from '../config';
+import { hitsWithin, suggestRadius, type Comparison } from '../core/comparison';
 import { hourCells } from '../core/rating';
 import type { Day, Situation } from '../core/situation';
 import type { View } from '../data/storage';
@@ -12,6 +12,7 @@ import { HitList } from './HitList';
 import { Icon } from './icons';
 import { MapView } from './MapView';
 import { plural } from './plural';
+import { RadiusSlider } from './RadiusSlider';
 import { Segmented } from './Segmented';
 import { Legend } from './Strip';
 import { useSwap } from './Swap';
@@ -26,14 +27,14 @@ interface Props {
   busy: boolean;
   places: Places;
   home: Home;
-  radius: Radius;
+  radius: number;
   view: View;
   selected: string | null;
   notice: string | null;
   scroll: RefObject<number>;
   onDay: (day: Day) => void;
   onRetry: () => void;
-  onRadius: (radius: Radius) => void;
+  onRadius: (radius: number) => void;
   onView: (view: View) => void;
   onSelect: (id: string) => void;
 }
@@ -54,12 +55,13 @@ function Empty({ comparison, radius, onRadius, onTomorrow }: { comparison: Compa
       </div>
     );
   }
-  const larger = RADII.find(r => r > radius && comparison.hits[r].length > 0);
-  const count = larger ? comparison.hits[larger].length : 0;
+  const larger = suggestRadius(comparison);
+  const area = radius === MAX_RADIUS ? 'In ganz Österreich' : `Im Umkreis von ${radius} km`;
+  const count = larger > radius ? hitsWithin(comparison, larger).length : 0;
   return (
     <div className="empty">
-      <p>{comparison.goodAtHome ? `Im Umkreis von ${radius} km bringt dir kein Ort einen spürbaren Vorteil.` : `Im Umkreis von ${radius} km sieht es überall ähnlich aus.`}</p>
-      {larger && <button type="button" className="btn main" onClick={() => onRadius(larger)}>Bis {larger} km suchen ({count} {plural(count)})</button>}
+      <p>{comparison.goodAtHome ? `${area} bringt dir kein Ort einen spürbaren Vorteil.` : `${area} sieht es überall ähnlich aus.`}</p>
+      {count > 0 && <button type="button" className="btn main" onClick={() => onRadius(larger)}>Bis {larger} km suchen ({count} {plural(count)})</button>}
     </div>
   );
 }
@@ -70,7 +72,10 @@ const hasRain = (weather: Weather, places: Places, situation: Situation, ids: st
 export function ListPage(props: Props) {
   const { day, comparison, weather, places, problem, busy, home, radius, view, selected, notice, scroll } = props;
   const { onDay, onRetry, onRadius, onView, onSelect } = props;
-  const ready = !problem && comparison && weather ? { ...comparison, weather, hits: comparison.hits[radius] } : null;
+  const inReach = useMemo(() => (comparison ? hitsWithin(comparison, radius) : []), [comparison, radius]);
+  // Ausgewählt werden die besten Orte, in der Liste steht der nächste oben. Die Karte beginnt mit dem besten.
+  const byDistance = useMemo(() => [...inReach].sort((a, b) => a.km - b.km), [inReach]);
+  const ready = !problem && comparison && weather ? { ...comparison, weather, hits: inReach } : null;
   const title = useSwap(problem ? problemTitle(problem) : ready && comparison ? titleFor(ready.hits.length, comparison) : 'Morgen wird geladen');
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -102,21 +107,31 @@ export function ListPage(props: Props) {
       onDay('morgen');
       heading.current?.focus({ preventScroll: true });
     };
-    return (
+    const notices = (
       <>
         {notice && <p className="notice" role="status">{notice}</p>}
         {ready.weather.stale && <p className="notice">Die Prognose ist älter als sonst und kann danebenliegen.</p>}
+      </>
+    );
+    const empty = !hits.length && <Empty comparison={comparison} radius={radius} onRadius={onRadius} onTomorrow={showTomorrow} />;
+    return (
+      <>
         {view === 'karte' ? (
-          <>
+          // Die Karte bekommt den Platz, der neben der Auswahl bleibt: Beides ist ohne Scrollen zu sehen
+          <div className="map-page">
+            {notices}
             <MapView {...data} hits={hits} selected={chosen?.place.id ?? null} onSelect={onSelect} home={home} radius={radius} />
             {chosen && <HitCard key={chosen.place.id} hit={chosen} {...data} />}
-          </>
+            {empty}
+          </div>
         ) : (
-          <HitList hits={hits} {...data} />
+          <>
+            {notices}
+            <HitList hits={byDistance} {...data} />
+            {empty}
+          </>
         )}
-        {hits.length
-          ? <Legend situation={situation} rain={hasRain(ready.weather, places, situation, shown.map(h => h.place.id))} />
-          : <Empty comparison={comparison} radius={radius} onRadius={onRadius} onTomorrow={showTomorrow} />}
+        {hits.length > 0 && <Legend situation={situation} rain={hasRain(ready.weather, places, situation, shown.map(h => h.place.id))} />}
         <p className="foot">{stamp(ready.weather, situation.now)}, Daten: GeoSphere Austria</p>
       </>
     );
@@ -136,7 +151,7 @@ export function ListPage(props: Props) {
           />
         </div>
         <h2 tabIndex={-1} ref={heading} className={title.className} aria-live="polite">{title.text}</h2>
-        <Segmented label="Umkreis" value={radius} onChange={onRadius} options={RADII.map(r => ({ value: r, content: `${r} km` }))} />
+        <RadiusSlider value={radius} onChange={onRadius} />
       </div>
       <div className="body grow" ref={body}>{results()}</div>
     </>

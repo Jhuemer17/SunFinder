@@ -1,4 +1,4 @@
-import { MAX_HITS, MIN_SPACING, RATING, SPREAD, type Radius } from '../config';
+import { RADII, RATING, SPACING } from '../config';
 import type { Parameter, Place, Weather } from '../data/types';
 import { formatHalfHours } from './format';
 import { distanceKm, type Coords } from './geo';
@@ -171,21 +171,20 @@ export function rate(weather: Weather, index: number, place: Place, home: Coords
   };
 }
 
-/** Beste zuerst; Nachbarn eines schon gewählten besseren Ortes fallen weg */
-export function thinOut(hits: readonly Rated[], radius: Radius): Rated[] {
+/**
+ * Dünnt Nachbarorte aus, beste zuerst. Gewählt wird Stufe für Stufe von nah nach fern, innerhalb
+ * einer Stufe der beste zuerst. So hängt kein Treffer von weiter entfernten ab: Ein größerer Umkreis
+ * bringt nur Orte dazu. Ist ein Ort um `margin` besser als seine Nachbarn, erscheint er trotzdem.
+ */
+export function thinOut(hits: readonly Rated[], margin: number): Rated[] {
   const byRank = (a: Rated, b: Rated) => b.rank - a.rank || a.km - b.km;
-  const add = (chosen: Rated[], from: readonly Rated[], spacing: number, max: number) => {
-    for (const hit of from) {
-      if (chosen.length >= max) break;
-      if (chosen.every(c => distanceKm(c.place, hit.place) >= spacing)) chosen.push(hit);
-    }
-    return chosen;
-  };
-
-  const distinct = add([], [...hits].sort(byRank), MIN_SPACING, Infinity);
-  if (distinct.length <= MAX_HITS) return distinct;
+  const step = (hit: Rated) => RADII.findIndex(r => hit.km <= r);
+  const steps = new Map(hits.map(hit => [hit, step(hit)]));
   const chosen: Rated[] = [];
-  for (const spacing of [...SPREAD[radius], MIN_SPACING]) add(chosen, distinct, spacing, MAX_HITS);
+  for (const hit of [...hits].sort((a, b) => (steps.get(a) ?? 0) - (steps.get(b) ?? 0) || byRank(a, b))) {
+    const spacing = Math.max(SPACING.min, hit.km * SPACING.share);
+    if (chosen.every(c => hit.rank - c.rank >= margin || distanceKm(c.place, hit.place) >= spacing)) chosen.push(hit);
+  }
   return chosen.sort(byRank);
 }
 
@@ -200,19 +199,23 @@ export function isGoodAtHome(home: Outlook, s: Situation): boolean {
 /** Index der Stunde, in der `at` liegt; -1, wenn die Daten sie nicht abdecken */
 export const hourIndex = (weather: Weather, at: number) => weather.starts.findIndex(start => at >= start && at < start + HOUR);
 
+const WET_KINDS: readonly WeatherKind[] = ['regen', 'schneeregen', 'schnee', 'gewitter', 'schneegewitter'];
+
 export function kindAt(weather: Weather, index: number, at: number): WeatherKind {
   const h = hourIndex(weather, at);
-  return (
+  const kind =
     kindOfSymbol(value(weather, 'symbol', index, h)) ??
-    kindOfValues(value(weather, 'cloudCover', index, h), value(weather, 'precipitation', index, h))
-  );
+    kindOfValues(value(weather, 'cloudCover', index, h), value(weather, 'precipitation', index, h));
+  // Schauer in einer überwiegend sonnigen Stunde: wie im Stundenband zählt die Sonne
+  const sunny = ((value(weather, 'sunshine', index, h) ?? 0) * 1000) / HOUR >= RATING.day.sunnyShare;
+  return sunny && WET_KINDS.includes(kind) ? 'teils' : kind;
 }
 
 export const temperatureAt = (weather: Weather, index: number, at: number) =>
   value(weather, 'temperature', index, hourIndex(weather, at));
 
 /**
- * Wetterart eines ganzen Tages. Überwiegt Niederschlag und bleibt es eher trüb, zeigt sie den,
+ * Wetterart eines ganzen Tages. Überwiegt Niederschlag und bleibt es trüb, zeigt sie den,
  * sonst entscheidet der Sonnenanteil. So passt das Bild immer zu den angezeigten Sonnenstunden.
  */
 export function kindOfDay(weather: Weather, index: number, { from, to, sun }: Situation): WeatherKind {
@@ -225,14 +228,13 @@ export function kindOfDay(weather: Weather, index: number, { from, to, sun }: Si
     hours.set(kind, (hours.get(kind) ?? 0) + part);
     known += part;
   }
-  const most = (kinds: WeatherKind[]) => kinds.reduce((a, b) => ((hours.get(b) ?? 0) > (hours.get(a) ?? 0) ? b : a));
+  const most = (kinds: readonly WeatherKind[]) => kinds.reduce((a, b) => ((hours.get(b) ?? 0) > (hours.get(a) ?? 0) ? b : a));
   const { sunHours, cloud, rain } = outlook(weather, index, from, to, sun);
   const share = sunHours === null ? null : (sunHours * HOUR) / (to - from);
   const { wetDayShare, sunnyDay, mixedDay, cloudyDay } = RATING.look;
 
-  const wetKinds: WeatherKind[] = ['regen', 'schneeregen', 'schnee', 'gewitter', 'schneegewitter'];
-  const wet = wetKinds.reduce((sum, k) => sum + (hours.get(k) ?? 0), 0);
-  if (known && wet / known >= wetDayShare && (share ?? 0) < sunnyDay) return most(wetKinds);
+  const wet = WET_KINDS.reduce((sum, k) => sum + (hours.get(k) ?? 0), 0);
+  if (known && wet / known >= wetDayShare && (share ?? 0) < mixedDay) return most(WET_KINDS);
   if (share === null) return known ? most([...hours.keys()]) : kindOfValues(cloud, rain);
   if (share >= sunnyDay) return 'sonne';
   if (share >= mixedDay) return 'teils';

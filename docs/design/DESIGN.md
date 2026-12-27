@@ -38,7 +38,7 @@ darüber.
 - **Kopfzeile:** Der gewählte Ort steht immer oben links als Knopf mit Pfeil und öffnet
   die Ortsauswahl, auch bei ganz geöffnetem Blatt.
 - **Umschalter:** Liste und Karte als zwei Symbole neben der Überschrift, der Umkreis
-  darunter in voller Breite. Die Auswahl ist weiß, im dunklen Design
+  darunter als Regler in voller Breite, der gewählte Teil in Sonnengelb. Die Auswahl ist weiß, im dunklen Design
   gedimmt (`#d5deef`), immer mit dunkler Schrift.
 - **Vollbild:** Installiert auf Android füllt die Landschaft den ganzen Schirm, Uhrzeit
   und Systemleisten sind ausgeblendet. Werden sie doch angezeigt, sind sie immer sehr

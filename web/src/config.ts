@@ -41,7 +41,7 @@ export const RATING = {
 
   /** Aussehen eines ganzen Tages (morgen) in der Landschaft */
   look: {
-    /** Ab diesem Anteil nasser Stunden ist es ein Regen- oder Schneetag, solange er nicht sonnig ist */
+    /** Ab diesem Anteil nasser Stunden ist es ein Regen- oder Schneetag, solange die Sonne nicht für `mixedDay` reicht */
     wetDayShare: 0.4,
     /** Sonnenanteile, ab denen der Tag klar, teils bewölkt oder überwiegend bewölkt aussieht */
     sunnyDay: 0.6,
@@ -53,14 +53,18 @@ export const RATING = {
   eveningBeforeSunset: 1,
 } as const;
 
-export const RADII = [25, 50, 100] as const;
-export type Radius = (typeof RADII)[number];
+const range = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+/** Stufen des Umkreises in km: nah fein, fern grob. Die letzte reicht von überall durch ganz Österreich. */
+export const RADII: readonly number[] = [...range(10, 95, 5), ...range(100, 190, 10), ...range(200, 600, 25)];
+export const MAX_RADIUS = 600;
+/** Damit beginnt die Automatik. Sie geht nur so weit wie nötig. */
+export const USUAL_RADIUS = 50;
 
-/** Nachbarorte haben fast dasselbe Wetter: Mindestabstand (km) zwischen Treffern */
-export const MIN_SPACING = 4;
-/** Gibt es mehr Treffer als Platz, werden sie je Umkreis so weit gestreut (km) */
-export const SPREAD: Record<Radius, readonly number[]> = { 25: [], 50: [7], 100: [12, 7] };
-export const MAX_HITS = 15;
+/**
+ * Nachbarorte haben fast dasselbe Wetter. Mindestabstand zwischen Treffern: in der Nähe `min` km,
+ * weiter weg dieser Anteil der Entfernung von zu Hause.
+ */
+export const SPACING = { min: 4, share: 0.3 } as const;
 
 /** Weiter weg vom nächsten bekannten Ort (km) endet das Gebiet von SunFinder */
 export const MAX_DISTANCE_TO_PLACE = 25;

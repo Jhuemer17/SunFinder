@@ -3,7 +3,8 @@ import { goBack, goHome, navigate, useRoute } from '../app/router';
 import { useForecast, weatherFor } from '../app/useForecast';
 import { useHome } from '../app/useHome';
 import { useNow } from '../app/useNow';
-import { compare } from '../core/comparison';
+import { USUAL_RADIUS } from '../config';
+import { compare, suggestRadius } from '../core/comparison';
 import { hourCells, kindFor, outlook, rate, temperatureAt } from '../core/rating';
 import { situationAt, type Day } from '../core/situation';
 import { skyHour, sunTimes } from '../core/sun';
@@ -46,9 +47,12 @@ export function App({ cached }: { cached: CachedData }) {
   const { places, load } = forecast;
   const scroll = useRef(0);
   const [selected, setSelected] = useState<string | null>(null);
+  /** Von Hand gewählter Umkreis; `null`: Die Automatik bestimmt ihn. Jede neue Suche beginnt wieder damit. */
+  const [pickedRadius, setPickedRadius] = useState<number | null>(null);
   const onChoice = useCallback((home: string) => {
     scroll.current = 0;
     setSelected(null);
+    setPickedRadius(null);
     change({ home });
   }, [change]);
   const { home, locating, problem, request, cancel, choose } = useHome({ choice: settings.home, places, onChoice, onProblem: toSearch });
@@ -82,6 +86,9 @@ export function App({ cached }: { cached: CachedData }) {
   const homeCoords = home?.coords ?? DEFAULT_COORDS;
   const situation = useMemo(() => situationAt(now, homeCoords, day), [now, homeCoords, day]);
   const comparison = useMemo(() => (usable && places && home ? compare(usable, places, home, situation) : null), [usable, places, home, situation]);
+  // Lädt der andere Tag noch, bleibt der Regler stehen
+  const suggested = useLast(useMemo(() => comparison && suggestRadius(comparison), [comparison]));
+  const radius = pickedRadius ?? suggested ?? USUAL_RADIUS;
 
   const target = route.name === 'ort' ? (places?.places[places.indexOf.get(route.id) ?? -1] ?? null) : null;
   const invalidTarget = route.name === 'ort' && places !== null && (!target || target.id === home?.place.id);
@@ -208,8 +215,8 @@ export function App({ cached }: { cached: CachedData }) {
       <ListPage
         day={day} comparison={comparison} weather={usable} places={places} home={home} notice={notice} scroll={scroll}
         problem={dataProblem} busy={refreshing} onRetry={() => void load(day)} onDay={pickDay}
-        radius={settings.radius} view={settings.view} selected={selected}
-        onRadius={radius => change({ radius })} onView={next => change({ view: next })} onSelect={setSelected}
+        radius={radius} view={settings.view} selected={selected}
+        onRadius={setPickedRadius} onView={next => change({ view: next })} onSelect={setSelected}
       />
     );
   };

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RADII } from '../config';
 import { readCachedData } from '../data/api';
 import { at, RAW_PLACES, rawTomorrow, rawWeather, SUNNY, type HourValues } from '../test/fixtures';
 import { App } from './App';
@@ -30,6 +31,9 @@ const start = async () => {
   });
 };
 const save = (settings: object) => localStorage.setItem('sunfinder', JSON.stringify(settings));
+const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Umkreis' });
+const radius = () => slider().getAttribute('aria-valuetext');
+const setRadius = (km: number) => fireEvent.change(slider(), { target: { value: String(RADII.indexOf(km)) } });
 const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name });
 
 beforeEach(() => {
@@ -75,19 +79,34 @@ describe('Hauptweg', () => {
     await heading(/mehr Sonne/);
     const traces = [...requests, location.href, JSON.stringify(history.state), JSON.stringify({ ...localStorage })].join(' ');
     expect(traces).not.toMatch(/48\.2|16\.4/);
-    expect(JSON.parse(localStorage.getItem('sunfinder') ?? '')).toEqual({ home: 'gps', radius: 50, view: 'liste' });
+    expect(JSON.parse(localStorage.getItem('sunfinder') ?? '')).toEqual({ home: 'gps', view: 'liste' });
   });
 
   it('ortet wiederkehrende Nutzer ohne Nachfrage', async () => {
-    save({ home: 'gps', radius: 100 });
+    save({ home: 'gps' });
     await start();
+    await heading('1 Ort mit mehr Sonne');
+    setRadius(100);
     await heading('2 Orte mit mehr Sonne');
   });
 
-  it('wechselt zwischen Liste und Karte und merkt sich beides', async () => {
-    const user = userEvent.setup();
-    save({ home: '901', radius: 100 });
+  it('reiht die Liste nach Entfernung, auch wenn weiter weg mehr Sonne ist', async () => {
+    serve([{}, SUNNY, { sunshine: 1800 }]);
+    save({ home: '901' });
     await start();
+    await heading('1 Ort mit mehr Sonne');
+    setRadius(100);
+    await heading('2 Orte mit mehr Sonne');
+    expect([...document.querySelectorAll('.hit .name')].map(e => e.textContent)).toEqual(['Mödling', 'Gutenstein']);
+    expect([...document.querySelectorAll('.gain')].map(e => parseFloat((e.textContent ?? '').slice(1)))).toEqual([3, 5]);
+  });
+
+  it('wechselt zwischen Liste und Karte und merkt sich die Ansicht', async () => {
+    const user = userEvent.setup();
+    save({ home: '901' });
+    await start();
+    await heading('1 Ort mit mehr Sonne');
+    setRadius(100);
     await heading('2 Orte mit mehr Sonne');
     await user.click(screen.getByRole('button', { name: 'Karte' }));
     const map = screen.getByRole('group', { name: /^Karte mit 2 besseren Orten/ });
@@ -96,9 +115,9 @@ describe('Hauptweg', () => {
     expect(within(map).getByRole('button', { name: /Gutenstein/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /Gutenstein.*km/ })).toBeTruthy();
     fireEvent.keyDown(map, { key: '+' });
-    await user.click(screen.getByRole('button', { name: '25 km' }));
+    setRadius(25);
     await heading('1 Ort mit mehr Sonne');
-    expect(JSON.parse(localStorage.getItem('sunfinder') ?? '')).toMatchObject({ view: 'karte', radius: 25 });
+    expect(JSON.parse(localStorage.getItem('sunfinder') ?? '')).toEqual({ home: '901', view: 'karte' });
   });
 });
 
@@ -136,15 +155,30 @@ describe('Ortsauswahl', () => {
 });
 
 describe('Zustände', () => {
-  beforeEach(() => save({ home: '901', radius: 25 }));
+  beforeEach(() => save({ home: '901' }));
 
-  it('nichts Besseres, aber weiter weg schon', async () => {
+  it('stellt den Umkreis so weit, dass es Treffer gibt, und bietet das nach dem Verkleinern wieder an', async () => {
     serve([{}, SUNNY]);
     const user = userEvent.setup();
     await start();
-    await heading('In der Nähe ist es auch nicht besser');
-    await user.click(screen.getByRole('button', { name: 'Bis 100 km suchen (1 Ort)' }));
     await heading('1 Ort mit mehr Sonne');
+    expect(radius()).toBe('55 km');
+    setRadius(25);
+    await heading('In der Nähe ist es auch nicht besser');
+    await user.click(screen.getByRole('button', { name: 'Bis 55 km suchen (1 Ort)' }));
+    await heading('1 Ort mit mehr Sonne');
+  });
+
+  it('eine neue Suche stellt den Umkreis wieder selbst ein', async () => {
+    const user = userEvent.setup();
+    await start();
+    await heading('1 Ort mit mehr Sonne');
+    setRadius(20);
+    await user.click(screen.getByRole('button', { name: /^Ort ändern/ }));
+    await user.type(screen.getByRole('searchbox'), 'gutenstein');
+    await user.click(screen.getByRole('button', { name: /Gutenstein/ }));
+    // Dort ist es selbst am sonnigsten: Die Automatik sucht bis ans Ende
+    await waitFor(() => expect(radius()).toBe('600 km'));
   });
 
   it('zu Hause am schönsten', async () => {
@@ -221,7 +255,7 @@ describe('Zustände', () => {
 
 describe('Morgen', () => {
   beforeEach(() => {
-    save({ home: '901', radius: 100 });
+    save({ home: '901' });
     serve([{}, {}, SUNNY], {}, [{ sunshine: 1800, temperature: 7 }, { ...SUNNY, temperature: 11 }]);
   });
   const pick = (name: string) => screen.getByRole('button', { name });
@@ -330,7 +364,7 @@ describe('Morgen', () => {
     await user.click(pick('Morgen'));
     await heading('Morgen wird geladen');
     screen.getByText('Wetter wird geladen');
-    expect(pick('50 km')).toBeTruthy();
+    expect(radius()).toBe('50 km');
     release();
     await heading('1 Ort mit mehr Sonne');
   });
@@ -357,7 +391,7 @@ describe('Direkte Links', () => {
   });
 
   it('unbekannter Ort und eigener Ort führen zur Übersicht', async () => {
-    save({ home: '901', radius: 50 });
+    save({ home: '901' });
     history.replaceState(null, '', '/ort/901');
     await start();
     await heading(/mehr Sonne/);

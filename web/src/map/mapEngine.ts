@@ -64,6 +64,7 @@ export class MapEngine {
   private towns: readonly TownLabel[] = [];
   private pins: readonly PinInfo[] = [];
   private home: (Coords & { radius: number }) | null = null;
+  private moved = false;
 
   private readonly pointers = new Map<number, Point>();
   private gesture: { moved: boolean; travelled: number; log: [number, number, number][] } = { moved: false, travelled: 0, log: [] };
@@ -154,10 +155,15 @@ export class MapEngine {
     this.recenter(!sameSpot);
   }
 
+  private setMoved(moved: boolean): void {
+    this.moved = moved;
+    this.onMoved(moved);
+  }
+
   recenter(jump = false): void {
     const to = this.homeView();
     if (!to) return;
-    this.onMoved(false);
+    this.setMoved(false);
     if (jump || this.reduced.matches) {
       this.animation = null;
       this.view = to;
@@ -171,7 +177,7 @@ export class MapEngine {
     const current = this.animation?.kind === 'zoom' ? this.animation.scale : this.view.scale;
     // Schon hier begrenzen, sonst "sammelt" sich Zoom jenseits der Grenze an
     const { scale } = this.limited({ ...this.view, scale: current * factor });
-    this.onMoved(true);
+    this.setMoved(true);
     if (this.reduced.matches) this.show(zoomAt(this.view, scale, dx, dy));
     else this.animate({ kind: 'zoom', scale, dx, dy });
   }
@@ -190,13 +196,15 @@ export class MapEngine {
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.root;
     if (!w || !h) return;
-    const first = !this.width;
     this.width = w;
     this.height = h;
     const density = Math.min(window.devicePixelRatio || 1, 3);
     this.canvas.width = Math.round(w * density);
     this.canvas.height = Math.round(h * density);
-    this.view = (first && this.homeView()) || this.limited(this.view);
+    // Das Ausgangsbild passt sich der neuen Größe an, ein selbst gewählter Ausschnitt bleibt
+    const start = this.moved ? null : this.homeView();
+    if (start) this.animation = null;
+    this.view = start ?? this.limited(this.view);
     this.paint();
   }
 
@@ -273,7 +281,7 @@ export class MapEngine {
     if (!g.moved) {
       if (this.pointers.size === 1 && g.travelled < 5) return;
       g.moved = true;
-      this.onMoved(true);
+      this.setMoved(true);
     }
     // Erst ab echter Bewegung fangen, sonst käme ein Tipp nie beim Schild an
     if (!this.root.hasPointerCapture(e.pointerId)) this.root.setPointerCapture(e.pointerId);
@@ -331,7 +339,7 @@ export class MapEngine {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pan = (dx: number, dy: number) => {
       this.animation = null;
-      this.onMoved(true);
+      this.setMoved(true);
       this.show({ ...this.view, x: this.view.x + dx / this.view.scale, y: this.view.y + dy / this.view.scale });
     };
     const actions: Record<string, () => void> = {

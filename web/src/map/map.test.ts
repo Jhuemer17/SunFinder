@@ -9,7 +9,11 @@ const bounds = boundsOf([8.5, 45.8, 18.2, 49.6]);
 it('bleibt beim Verschieben und Zoomen in den Kartengrenzen', () => {
   const far = limit({ x: 40, y: -90, scale: 1 }, bounds, 358, 372);
   expect(far.x + 179 / far.scale).toBeLessThanOrEqual(bounds.maxX + 1e-9);
-  expect(far.y - 186 / far.scale).toBeGreaterThanOrEqual(bounds.minY - 1e-9);
+  // Hochkant bleibt oben und unten Rand, die Karte liegt mittig
+  expect(far.y).toBeCloseTo((bounds.minY + bounds.maxY) / 2);
+  const near = limit({ x: 40, y: -90, scale: 200 }, bounds, 358, 372);
+  expect(near.x + 179 / 200).toBeCloseTo(bounds.maxX);
+  expect(near.y - 186 / 200).toBeCloseTo(bounds.minY);
   expect(limit({ x: 14, y: -54, scale: 1e9 }, bounds, 358, 372).scale).toBeLessThan(3000);
 });
 

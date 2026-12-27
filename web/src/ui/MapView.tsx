@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Radius } from '../config';
 import { formatDegrees } from '../core/format';
 import type { Coords } from '../core/geo';
 import { outlook, type Rated } from '../core/rating';
@@ -18,7 +17,7 @@ interface Props {
   selected: string | null;
   onSelect: (id: string) => void;
   home: { place: Place; coords: Coords };
-  radius: Radius;
+  radius: number;
   weather: Weather;
   places: Places;
   situation: Situation;

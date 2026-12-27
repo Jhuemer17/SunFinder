@@ -33,13 +33,16 @@ export function boundsOf([west, south, east, north]: readonly [number, number, n
 /** Größte Vergrößerung: etwa 30 Pixel je Kilometer */
 const MAX_SCALE = 30 * kmPerUnit(47.5);
 
-/** Hält den Ausschnitt innerhalb der Kartengrenzen */
+/** Hält den Ausschnitt innerhalb der Kartengrenzen. Ganz herausgezoomt ist die ganze Karte zu sehen, was übrig bleibt, liegt mittig. */
 export function limit(view: MapView, bounds: Bounds, width: number, height: number): MapView {
-  const cover = Math.max(width / (bounds.maxX - bounds.minX), height / (bounds.maxY - bounds.minY));
-  const scale = clamp(view.scale, cover, Math.max(cover, MAX_SCALE));
-  const w = width / 2 / scale;
-  const h = height / 2 / scale;
-  return { scale, x: clamp(view.x, bounds.minX + w, bounds.maxX - w), y: clamp(view.y, bounds.minY + h, bounds.maxY - h) };
+  const whole = Math.min(width / (bounds.maxX - bounds.minX), height / (bounds.maxY - bounds.minY));
+  const scale = clamp(view.scale, whole, Math.max(whole, MAX_SCALE));
+  const within = (at: number, min: number, max: number, half: number) => (max - min <= 2 * half ? (min + max) / 2 : clamp(at, min + half, max - half));
+  return {
+    scale,
+    x: within(view.x, bounds.minX, bounds.maxX, width / 2 / scale),
+    y: within(view.y, bounds.minY, bounds.maxY, height / 2 / scale),
+  };
 }
 
 /** Vergrößert um einen Bildschirmpunkt (relativ zur Mitte), der dabei stehen bleibt */

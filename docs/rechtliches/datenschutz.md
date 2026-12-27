@@ -60,7 +60,7 @@ verarbeitet die Daten als Auftragsverarbeiter nach unseren Weisungen. Eine
 ## Cookies und Speicher im Browser
 
 Die App setzt keine Cookies. Im Speicher deines Browsers liegen die App selbst, die
-zuletzt geladenen Wetterdaten, deine Einstellungen wie der Umkreis und, falls du einen
+zuletzt geladenen Wetterdaten, die gewählte Ansicht (Liste oder Karte) und, falls du einen
 ausgewählt hast, dein Ort. Dein GPS-Standort wird nicht gespeichert. So startet die App schneller und funktioniert auch
 offline. Diese Daten bleiben auf deinem Gerät, bis du die Websitedaten im Browser
 löschst. Dafür ist keine Einwilligung nötig (§ 165 Abs. 3 TKG 2021).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Radius } from '../config';
 import { at, places, summer, SUNNY, tomorrow, weather, type HourValues } from '../test/fixtures';
-import { compare } from './comparison';
+import { RADII } from '../config';
+import { compare, hitsWithin, suggestRadius, type Comparison } from './comparison';
 import { hourCells, isGoodAtHome, kindAt, kindFor, kindOfDay, outlook, thinOut, type Rated } from './rating';
 import { arrivalAfter, situationAt } from './situation';
 import { kindOfSymbol } from './symbols';
@@ -15,7 +15,8 @@ const first = <T>(list: readonly T[]): T => {
 const vienna = first(P.places);
 const HOME = { place: vienna, coords: vienna };
 
-const run = (now: number, values: HourValues[]) => compare(weather(now, values), P, HOME, situationAt(now, vienna));
+const withHits = (c: Comparison) => ({ ...c, hits: { 25: hitsWithin(c, 25), 50: hitsWithin(c, 50), 100: hitsWithin(c, 100) } });
+const run = (now: number, values: HourValues[]) => withHits(compare(weather(now, values), P, HOME, situationAt(now, vienna)));
 
 describe('Modus und Zeitfenster', () => {
   it('wechselt eine Stunde vor Sonnenuntergang und um Mitternacht', () => {
@@ -137,31 +138,58 @@ describe('Ausdünnen', () => {
   const hit = (id: number, km: number, rank: number) =>
     ({ place: { ...vienna, id: String(id), lat: 48 + km / 111.2, lon: 16 }, km, rank }) as Rated;
 
-  it.each<Radius>([25, 50, 100])('lässt bei %i km Umkreis Nachbarn unter 4 km weg', radius => {
-    expect(thinOut([hit(3, 4.5, 7), hit(2, 3.5, 8), hit(1, 0, 9)], radius).map(h => h.place.id)).toEqual(['1', '3']);
+  const ids = (hits: Rated[]) => hits.map(h => h.place.id);
+
+  it('lässt von nahen Nachbarn nur den besten übrig, beste zuerst', () => {
+    expect(ids(thinOut([hit(3, 10, 7.5), hit(2, 7, 7.8), hit(1, 5.5, 8)], 1))).toEqual(['1', '3']);
   });
 
-  it('streut Treffer bei großem Umkreis weiter, solange es genug gibt', () => {
-    const all = Array.from({ length: 200 }, (_, i) => hit(i, i * 2, 500 - i));
-    const gaps = thinOut(all, 100).slice(1).map((h, i, list) => h.km - (list[i - 1]?.km ?? 0));
-    expect(gaps.every(gap => gap >= 12)).toBe(true);
+  it('hält weiter weg mehr Abstand', () => {
+    expect(ids(thinOut([hit(1, 100, 5), hit(2, 120, 5), hit(3, 145, 5)], 1))).toEqual(['1', '3']);
   });
 
-  it('zeigt bei größerem Umkreis nie weniger Treffer', () => {
-    const all = Array.from({ length: 24 }, (_, i) => hit(i, i * 1.5, 50 - i));
-    expect(thinOut(all, 50).length).toBeGreaterThanOrEqual(thinOut(all, 25).length);
-    expect(thinOut(all, 100).length).toBeGreaterThanOrEqual(thinOut(all, 50).length);
+  it('zeigt einen spürbar besseren Ort auch neben einem näheren Treffer', () => {
+    expect(ids(thinOut([hit(1, 100, 2), hit(2, 112, 3.5), hit(3, 115, 3.4)], 1))).toEqual(['2', '1']);
   });
 
-  it('zeigt höchstens 15 Treffer, die besten zuerst', () => {
-    const all = Array.from({ length: 40 }, (_, i) => hit(i, i * 20, i));
-    const chosen = thinOut(all, 100);
-    expect(chosen).toHaveLength(15);
-    expect(chosen[0]?.rank).toBe(39);
+  it('verdrängt nahe Treffer nie durch weiter entfernte', () => {
+    const all = Array.from({ length: 500 }, (_, i) => hit(i, 5 + i * 1.1, (i * 7) % 13));
+    const full = thinOut(all, 1);
+    for (const radius of RADII) {
+      expect(ids(thinOut(all.filter(h => h.km <= radius), 1))).toEqual(ids(full.filter(h => h.km <= radius)));
+    }
+  });
+});
+
+describe('Automatischer Umkreis', () => {
+  const suggest = (...km: number[]) => suggestRadius({ hits: km.map(k => ({ km: k }) as Rated), situation: situationAt(at('10:00'), vienna) });
+
+  it('bleibt bei 50 km, wenn es dort Treffer gibt', () => {
+    expect(suggest(12, 80)).toBe(50);
+    expect(suggest(50)).toBe(50);
+  });
+
+  it('geht sonst nur bis zum nächsten Treffer', () => {
+    expect(suggest(90, 51.4)).toBe(55);
+    expect(suggest(99.9)).toBe(100);
+    expect(suggest(203)).toBe(225);
+    expect(suggest(569)).toBe(575);
+  });
+
+  it('sucht ohne Treffer so weit wie möglich, spät am Abend nicht', () => {
+    expect(suggest()).toBe(600);
+    expect(suggestRadius({ hits: [], situation: situationAt(at('23:30'), vienna) })).toBe(50);
   });
 });
 
 describe('Stundenband', () => {
+  it('widerspricht dem Wetterbild der Stunde nicht', () => {
+    const now = at('11:00');
+    const kind = (values: HourValues) => kindAt(weather(now, [values]), 0, now);
+    expect(kind({ symbol: 17, sunshine: 3000, precipitation: 0.7 })).toBe('teils');
+    expect(kind({ symbol: 17, sunshine: 900, precipitation: 0.7 })).toBe('regen');
+  });
+
   it('reicht von einem Feld bis zum langen Sommertag', () => {
     const cells = (now: number) => hourCells(weather(now, [SUNNY]), 0, situationAt(now, vienna));
     expect(cells(summer('01:00'))).toHaveLength(16);
@@ -185,7 +213,7 @@ it('ordnet jedem Wettersymbol eine Landschaft zu', () => {
 });
 
 describe('Morgen', () => {
-  const runTomorrow = (now: number, values: HourValues[]) => compare(tomorrow(now, values), P, HOME, situationAt(now, vienna, 'morgen'));
+  const runTomorrow = (now: number, values: HourValues[]) => withHits(compare(tomorrow(now, values), P, HOME, situationAt(now, vienna, 'morgen')));
 
   it('reicht von Sonnenaufgang bis Sonnenuntergang des nächsten Tages, zu jeder Tageszeit', () => {
     for (const time of ['00:05', '12:00', '23:50']) {
@@ -228,6 +256,9 @@ describe('Morgen', () => {
     expect(kind({ symbol: 5 })).toBe('bedeckt');
     expect(kind({ ...SUNNY, symbol: 17 })).toBe('sonne');
     expect(kind({ symbol: 5, sunshine: 1500 })).toBe('teils');
+    // Schauer mit viel Sonne dazwischen: In der Liste ist das Stundenband gelb
+    expect(kind({ symbol: 20, sunshine: 1850, precipitation: 0.7 })).toBe('teils');
+    expect(kind({ symbol: 20, sunshine: 900, precipitation: 0.7 })).toBe('schneeregen');
     expect(kind({ symbol: null })).toBe('bedeckt');
     expect(kind({ symbol: null, sunshine: null, cloudCover: null, precipitation: null })).toBe('teils');
     expect(kindFor(tomorrow(now, [{ symbol: 9 }]), 0, s, null)).toBe('regen');

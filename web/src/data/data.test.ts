@@ -7,20 +7,20 @@ import { loadSettings, saveSettings } from './storage';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe('Einstellungen', () => {
-  it('merkt sich nur Ort, Umkreis und Ansicht', () => {
-    expect(loadSettings()).toEqual({ home: null, radius: 50, view: 'liste' });
+  it('merkt sich nur Ort und Ansicht', () => {
+    expect(loadSettings()).toEqual({ home: null, view: 'liste' });
     saveSettings({ home: 'gps', radius: 100, view: 'karte', lat: 48.1 } as never);
-    expect(loadSettings()).toEqual({ home: 'gps', radius: 100, view: 'karte' });
+    expect(loadSettings()).toEqual({ home: 'gps', view: 'karte' });
     expect(JSON.stringify({ ...localStorage })).not.toContain('48.1');
   });
 
   it('übersteht kaputte Werte und gesperrten Speicher', () => {
     localStorage.setItem('sunfinder', '{"radius":7,"view":3,"home":5}');
-    expect(loadSettings()).toEqual({ home: null, radius: 50, view: 'liste' });
+    expect(loadSettings()).toEqual({ home: null, view: 'liste' });
     localStorage.setItem('sunfinder', 'kaputt');
-    expect(loadSettings().radius).toBe(50);
+    expect(loadSettings().view).toBe('liste');
     vi.stubGlobal('localStorage', { getItem() { throw new Error(); }, setItem() { throw new Error(); }, clear() {} });
-    expect(loadSettings().radius).toBe(50);
+    expect(loadSettings().view).toBe('liste');
     expect(() => saveSettings(loadSettings())).not.toThrow();
   });
 });
